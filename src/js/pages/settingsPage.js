@@ -128,7 +128,7 @@ export class SettingsPage {
     if (!rules.length) return '<p class="text-xs text-wabi-text-secondary">尚未建立關鍵字標籤規則</p>';
     return rules.map((rule) => `
       <div class="flex items-center justify-between gap-2 py-1">
-        <span class="text-sm min-w-0 truncate">#${escapeHtml(rule.tag)} <span class="text-xs text-wabi-text-secondary">← ${escapeHtml(rule.keywords.join(', ') || rule.tag)}</span></span>
+        <span class="text-sm min-w-0 flex-1 break-words">#${escapeHtml(rule.tag)} <span class="text-xs text-wabi-text-secondary">← ${escapeHtml(rule.keywords.join(', ') || rule.tag)}</span></span>
         <button type="button" data-remove-tag-rule="${escapeHtml(rule.tag)}" class="px-2 py-1 rounded bg-red-100 text-red-700 text-xs shrink-0">刪除規則</button>
       </div>
     `).join('');
@@ -689,10 +689,12 @@ export class SettingsPage {
           <div class="space-y-2">
             <p class="text-xs text-wabi-text-secondary">關鍵字標籤規則（新增票券時，名稱包含任一關鍵字就自動帶入固定標籤）</p>
             <div>${this.tagKeywordRulesHtml()}</div>
-            <div class="flex gap-2 flex-wrap">
-              <input id="tag-rule-tag-input" placeholder="固定標籤，如 7-11" class="min-w-0 flex-1 rounded-lg border border-wabi-border px-3 py-2 text-sm" />
-              <input id="tag-rule-keywords-input" placeholder="關鍵字，逗號分隔，如 eleven, 7-Eleven" class="min-w-0 flex-1 rounded-lg border border-wabi-border px-3 py-2 text-sm" />
-              <button type="button" id="tag-rule-add-button" class="px-4 py-2 rounded-lg bg-wabi-primary text-white text-sm">新增規則</button>
+            <div class="space-y-2">
+              <input id="tag-rule-tag-input" placeholder="固定標籤，如 7-11" class="w-full rounded-lg border border-wabi-border px-3 py-2 text-sm" />
+              <textarea id="tag-rule-keywords-input" rows="3" placeholder="關鍵字，逗號或換行分隔，如 eleven, 7-Eleven" class="w-full rounded-lg border border-wabi-border px-3 py-2 text-sm"></textarea>
+              <div class="flex justify-end">
+                <button type="button" id="tag-rule-add-button" class="px-4 py-2 rounded-lg bg-wabi-primary text-white text-sm">新增規則</button>
+              </div>
             </div>
           </div>
           <div class="flex flex-wrap gap-2">
@@ -1858,11 +1860,6 @@ export class SettingsPage {
       this.render();
     };
     root.querySelector('#tag-rule-add-button')?.addEventListener('click', addTagRule);
-    root.querySelector('#tag-rule-keywords-input')?.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter') return;
-      event.preventDefault();
-      addTagRule();
-    });
 
     root.querySelectorAll('[data-remove-tag-rule]').forEach((btn) => {
       btn.addEventListener('click', async () => {
