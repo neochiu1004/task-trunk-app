@@ -182,6 +182,7 @@ export class AddPage {
               <label class="block text-sm text-wabi-text-secondary mb-1">序號</label>
               <input id="serial" class="w-full rounded-lg border border-wabi-border px-3 py-2" value="${escapeHtml(editing?.serial || '')}" />
               <p id="serial-duplicate-warning" class="hidden text-xs text-amber-700 mt-1">此序號已存在於其他待用/已用票券</p>
+              <p id="serial-scan-hint" class="hidden text-xs text-amber-700 mt-1">未辨識到條碼，可按「掃描條碼」重試，或手動輸入序號</p>
             </div>
             <div>
               <label class="block text-sm text-wabi-text-secondary mb-1">到期日</label>
@@ -345,23 +346,33 @@ export class AddPage {
       }
     };
 
+    const serialScanHint = root.querySelector('#serial-scan-hint');
+    const showSerialScanHint = () => serialScanHint?.classList.remove('hidden');
+    const hideSerialScanHint = () => serialScanHint?.classList.add('hidden');
+
     const applyBarcodeResult = (selected) => {
       if (!selected || !serialInput) return;
       serialInput.value = selected.content;
       const barcodeFormatSelect = root.querySelector('#barcode-format');
       if (barcodeFormatSelect) barcodeFormatSelect.value = selected.format || '';
       updateDuplicateSerialHint();
+      hideSerialScanHint();
       showToast('已帶入條碼序號', 'success');
     };
 
-    const scanAndApplyBarcode = async (scanSource, { allowPick = false } = {}) => {
+    const scanAndApplyBarcode = async (scanSource, { allowPick = false, fallbackSource = '', quiet = false } = {}) => {
       if (!scanSource) return false;
       showToast('正在辨識條碼...');
+      hideSerialScanHint();
       const { scanMultipleBarcodesFromImage } = await getBarcodeScanner();
       const preferredFormat = root.querySelector('#barcode-format')?.value || '';
-      const results = await scanMultipleBarcodesFromImage(scanSource, { preferredFormat });
+      let results = await scanMultipleBarcodesFromImage(scanSource, { preferredFormat });
+      if (!results.length && fallbackSource && fallbackSource !== scanSource) {
+        results = await scanMultipleBarcodesFromImage(fallbackSource, { preferredFormat });
+      }
       if (!results.length) {
         showToast('未找到條碼', 'error');
+        if (!quiet) showSerialScanHint();
         return false;
       }
 
@@ -632,6 +643,10 @@ export class AddPage {
         imageData = await compressImage(file, 'thumbnail');
         if (thumbImagePreview) thumbImagePreview.src = imageData;
         thumbImageWrap?.classList.remove('hidden');
+        // 只用縮圖欄位選照片、且還沒有原圖與序號時，也試著從這張照片掃描帶入序號。
+        if (!editing && !originalImage && !(serialInput?.value || '').trim()) {
+          await scanAndApplyBarcode(imageData);
+        }
       } catch (error) {
         showToast(`圖片處理失敗：${error.message}`, 'error');
       }
@@ -652,14 +667,24 @@ export class AddPage {
             const thumb = await compressImage(file, 'thumbnail');
             let serial = '';
             let format = '';
+            // 先用未壓縮的原始照片掃描，解不到再用壓縮版掃一次。
+            const rawUrl = URL.createObjectURL(file);
             try {
-              const results = await scanMultipleBarcodesFromImage(original, { preferredFormat });
+              let results = [];
+              try {
+                results = await scanMultipleBarcodesFromImage(rawUrl, { preferredFormat });
+                if (!results.length) {
+                  results = await scanMultipleBarcodesFromImage(original, { preferredFormat });
+                }
+              } catch (scanError) {
+                console.warn('批量照片序號辨識失敗', scanError);
+              }
               if (results.length) {
                 serial = results[0].content || '';
                 format = results[0].format || '';
               }
-            } catch (scanError) {
-              console.warn('批量照片序號辨識失敗', scanError);
+            } finally {
+              URL.revokeObjectURL(rawUrl);
             }
             photos.push({ thumb, original, serial, format });
           }
@@ -683,7 +708,13 @@ export class AddPage {
         originalImageFromTemplate = false;
         if (originalImagePreview) originalImagePreview.src = originalImage;
         originalImageWrap?.classList.remove('hidden');
-        await scanAndApplyBarcode(originalImage);
+        // 先用未壓縮的原始照片掃描（密集條碼解碼率較高），解不到再用壓縮版掃一次。
+        const rawUrl = URL.createObjectURL(file);
+        try {
+          await scanAndApplyBarcode(rawUrl, { fallbackSource: originalImage });
+        } finally {
+          URL.revokeObjectURL(rawUrl);
+        }
       } catch (error) {
         showToast(`原圖處理失敗：${error.message}`, 'error');
       }
@@ -941,6 +972,7 @@ export class AddPage {
     });
 
     serialInput?.addEventListener('input', updateDuplicateSerialHint);
+    serialInput?.addEventListener('input', hideSerialScanHint);
     updateDuplicateSerialHint();
     syncQuickTagState();
   }

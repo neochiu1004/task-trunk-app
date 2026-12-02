@@ -24,6 +24,7 @@ const ORIGINAL_IMAGE_FILTER_TAG = '__has_original_image__';
 const EXPIRY_URGENT_FILTER_TAG = '__expiry_urgent__';
 const DUPLICATE_FILTER_TAG = '__duplicate_serial__';
 const COMPLETED_FILTER_TAG = '__completed__';
+const NO_SERIAL_FILTER_TAG = '__no_serial__';
 const SWIPE_HINT_STORAGE_KEY = 'wallet_swipe_hint_seen_v1';
 let swipeHintShownInSession = false;
 
@@ -1541,6 +1542,7 @@ export class TicketsPage {
           return ['expired', 'today', 'soon'].includes(state);
         }
         if (tag === DUPLICATE_FILTER_TAG) return this.view === 'active' && duplicateSerials.has(ticket.serial);
+        if (tag === NO_SERIAL_FILTER_TAG) return this.view === 'active' && !String(ticket.serial || '').trim();
         return (ticket.tags || []).includes(tag);
       })) {
         return false;
@@ -1637,6 +1639,7 @@ export class TicketsPage {
     const originalImageCount = viewBaseTickets.filter((ticket) => !!ticket.originalImage).length;
     const duplicateSerials = getDuplicateSerialSet(this.app.state.tasks);
     const duplicateActiveCount = this.app.state.tasks.filter((ticket) => !ticket.completed && !ticket.isDeleted && duplicateSerials.has(ticket.serial)).length;
+    const noSerialActiveCount = this.app.state.tasks.filter((ticket) => !ticket.isDeleted && !String(ticket.serial || '').trim()).length;
     const urgentActiveCount = this.app.state.tasks.filter((ticket) => {
       if (ticket.completed || ticket.isDeleted) return false;
       const state = getExpiryState(ticket.expiry, this.app.state.settings.notifyDays);
@@ -1720,7 +1723,7 @@ export class TicketsPage {
           <div class="flex items-center gap-2">
             <select id="ticket-tag-filter" class="app-sort-select flex-1 min-w-0" aria-label="篩選標籤">
               <option value="" ${this.app.state.ui.activeTags.length === 0 ? 'selected' : ''}>所有票券（${currentViewTotal}）</option>
-              ${this.view === 'active' ? `<option value="${COMPLETED_FILTER_TAG}" ${this.app.state.ui.activeTags.includes(COMPLETED_FILTER_TAG) ? 'selected' : ''}>已核銷（${completedTotalCount}）</option><option value="${EXPIRY_URGENT_FILTER_TAG}" ${this.app.state.ui.activeTags.includes(EXPIRY_URGENT_FILTER_TAG) ? 'selected' : ''}>到期警示（${urgentActiveCount}）</option><option value="${DUPLICATE_FILTER_TAG}" ${this.app.state.ui.activeTags.includes(DUPLICATE_FILTER_TAG) ? 'selected' : ''}>重複序號（${duplicateActiveCount}）</option>` : ''}
+              ${this.view === 'active' ? `<option value="${COMPLETED_FILTER_TAG}" ${this.app.state.ui.activeTags.includes(COMPLETED_FILTER_TAG) ? 'selected' : ''}>已核銷（${completedTotalCount}）</option><option value="${EXPIRY_URGENT_FILTER_TAG}" ${this.app.state.ui.activeTags.includes(EXPIRY_URGENT_FILTER_TAG) ? 'selected' : ''}>到期警示（${urgentActiveCount}）</option><option value="${DUPLICATE_FILTER_TAG}" ${this.app.state.ui.activeTags.includes(DUPLICATE_FILTER_TAG) ? 'selected' : ''}>重複序號（${duplicateActiveCount}）</option><option value="${NO_SERIAL_FILTER_TAG}" ${this.app.state.ui.activeTags.includes(NO_SERIAL_FILTER_TAG) ? 'selected' : ''}>沒有條碼（${noSerialActiveCount}）</option>` : ''}
               <option value="${ORIGINAL_IMAGE_FILTER_TAG}" ${this.app.state.ui.activeTags.includes(ORIGINAL_IMAGE_FILTER_TAG) ? 'selected' : ''}>有原圖（${originalImageCount}）</option>
               ${allTags.map((tag) => `<option value="${escapeHtml(tag)}" ${this.app.state.ui.activeTags.includes(tag) ? 'selected' : ''}>#${escapeHtml(tag)}（${tagCountByTag.get(tag) || 0}）</option>`).join('')}
             </select>
@@ -2043,6 +2046,7 @@ export class TicketsPage {
       tag === ORIGINAL_IMAGE_FILTER_TAG ? '原圖'
         : tag === EXPIRY_URGENT_FILTER_TAG ? '到期警示'
         : tag === DUPLICATE_FILTER_TAG ? '重複票券'
+          : tag === NO_SERIAL_FILTER_TAG ? '沒有條碼'
           : tag === COMPLETED_FILTER_TAG ? '已核銷'
         : `#${escapeHtml(tag)}`
     ));
