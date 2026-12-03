@@ -3,6 +3,7 @@ import {
   escapeHtml,
   formatDateTimeWithSeconds,
   parseTags,
+  resolveTicketPaymentUrl,
   showToast,
   normalizeDateInput,
   GLASS_CARD_OPACITY,
@@ -739,6 +740,9 @@ export class TicketsPage {
       return;
     }
 
+    // 行動支付網址：票券自己的兌換網址優先，沒有才用標籤綁定的預設。
+    const paymentUrl = resolveTicketPaymentUrl(ticket, this.app.state.settings);
+
     const bcid = resolveBarcodeBcid(ticket.barcodeFormat);
     const safeBcid = ['qrcode', 'datamatrix', 'azteccode', 'pdf417', 'maxicode'].includes(bcid)
       ? 'code128'
@@ -749,7 +753,10 @@ export class TicketsPage {
     modal.innerHTML = `
       <div id="redeem-shell" class="w-full h-full rounded-none border-0 bg-white shadow-2xl p-3 md:p-4 flex flex-col relative">
         <div id="redeemed-stamp" class="${ticket.completed ? '' : 'hidden'} pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rotate-[-12deg] rounded-lg border-4 border-red-600 bg-white/75 px-4 py-1.5 text-3xl font-black tracking-widest text-red-600 opacity-90">已核銷</div>
-        <button type="button" data-pure-redeem data-redeem-keepopen="1" class="hidden absolute right-4 bottom-4 z-30 min-h-11 px-5 rounded-full bg-emerald-600/90 text-white text-sm font-semibold shadow-lg backdrop-blur-sm">標記核銷</button>
+        <div class="absolute right-4 bottom-4 z-30 flex flex-col items-end gap-2">
+          <button type="button" data-pure-payment data-redeem-keepopen="1" class="hidden min-h-11 px-5 rounded-full bg-wabi-primary/90 text-white text-sm font-semibold shadow-lg backdrop-blur-sm">開啟行動支付</button>
+          <button type="button" data-pure-redeem data-redeem-keepopen="1" class="hidden min-h-11 px-5 rounded-full bg-emerald-600/90 text-white text-sm font-semibold shadow-lg backdrop-blur-sm">標記核銷</button>
+        </div>
         <div id="redeem-header" data-redeem-keepopen="1" class="flex items-start justify-between gap-3 mb-2 md:mb-3">
           <div class="min-w-0">
             <h3 class="text-xl md:text-2xl font-semibold text-wabi-primary">核銷模式</h3>
@@ -775,7 +782,7 @@ export class TicketsPage {
         <div id="redeem-footer" data-redeem-keepopen="1" class="mt-3 md:mt-4 grid grid-cols-3 gap-2 border-t border-wabi-border pt-3">
           <button type="button" data-redeem-exit data-redeem-keepopen="1" class="min-h-11 rounded-lg border border-wabi-border bg-white text-sm md:text-base">離開</button>
           <button type="button" data-confirm-redeem data-redeem-keepopen="1" class="min-h-11 rounded-lg bg-emerald-600 text-white text-sm md:text-base ${ticket.completed ? 'opacity-50 cursor-not-allowed' : ''}" ${ticket.completed ? 'disabled aria-disabled="true"' : ''}>${ticket.completed ? '已標記核銷' : '標記核銷'}</button>
-          <button type="button" data-open-redeem-url data-redeem-keepopen="1" class="min-h-11 rounded-lg bg-wabi-accent/30 text-wabi-primary text-sm md:text-base ${ticket.redeemUrl ? '' : 'opacity-50 cursor-not-allowed'}" ${ticket.redeemUrl ? '' : 'disabled aria-disabled="true"'}>前往行動支付</button>
+          <button type="button" data-open-redeem-url data-redeem-keepopen="1" class="min-h-11 rounded-lg bg-wabi-accent/30 text-wabi-primary text-sm md:text-base ${paymentUrl ? '' : 'opacity-50 cursor-not-allowed'}" ${paymentUrl ? '' : 'disabled aria-disabled="true"'}>前往行動支付</button>
         </div>
       </div>
     `;
@@ -792,6 +799,7 @@ export class TicketsPage {
     const redeemedStamp = modal.querySelector('#redeemed-stamp');
     const confirmRedeemButton = modal.querySelector('[data-confirm-redeem]');
     const pureRedeemButton = modal.querySelector('[data-pure-redeem]');
+    const purePaymentButton = modal.querySelector('[data-pure-payment]');
 
     const updateModeButtonState = () => {
       modal.querySelectorAll('[data-redeem-mode]').forEach((btn) => {
@@ -809,6 +817,7 @@ export class TicketsPage {
       footer?.classList.toggle('hidden', pureFullscreen);
       redeemedStamp?.classList.toggle('hidden', pureFullscreen || !ticket.completed);
       pureRedeemButton?.classList.toggle('hidden', !(pureFullscreen && !ticket.completed));
+      purePaymentButton?.classList.toggle('hidden', !(pureFullscreen && paymentUrl));
 
       if (shell) {
         shell.classList.toggle('p-0', immersiveOriginal);
@@ -1132,10 +1141,16 @@ export class TicketsPage {
       redeemTicket({ requireRedeemConfirm: true });
     });
 
+    purePaymentButton?.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (paymentUrl) window.open(paymentUrl, '_blank', 'noopener');
+    });
+
     modal.querySelector('[data-open-redeem-url]')?.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      if (ticket.redeemUrl) window.open(ticket.redeemUrl, '_blank', 'noopener');
+      if (paymentUrl) window.open(paymentUrl, '_blank', 'noopener');
     });
 
     previewWrap?.addEventListener('click', (event) => {
@@ -1400,7 +1415,8 @@ export class TicketsPage {
           ? ''
           : '<button data-action="delete" class="px-3 py-1 rounded-lg bg-red-100 text-red-700 text-xs">移至回收桶</button>';
 
-      const redeemButton = ticket.redeemUrl && !ticket.isDeleted
+      const ticketPaymentUrl = resolveTicketPaymentUrl(ticket, this.app.state.settings);
+      const redeemButton = ticketPaymentUrl && !ticket.isDeleted
         ? this.view === 'active'
           ? '<button data-action="redeem" class="px-3 py-1 rounded-lg bg-wabi-accent/30 text-wabi-primary text-xs">開啟支付</button>'
           : this.view === 'completed'
@@ -1923,8 +1939,9 @@ export class TicketsPage {
         }
 
         if (action === 'redeem') {
-          if (!ticket.redeemUrl) return;
-          window.open(ticket.redeemUrl, '_blank', 'noopener');
+          const url = resolveTicketPaymentUrl(ticket, this.app.state.settings);
+          if (!url) return;
+          window.open(url, '_blank', 'noopener');
           return;
         }
 

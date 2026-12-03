@@ -7,6 +7,7 @@ import {
   formatDateTime,
   matchTagKeywordRules,
   normalizeTagKeywordRules,
+  normalizeTagPaymentBindings,
   parseTags,
   sendTelegramMessage,
   showToast,
@@ -132,6 +133,21 @@ export class SettingsPage {
         <button type="button" data-remove-tag-rule="${escapeHtml(rule.tag)}" class="px-2 py-1 rounded bg-red-100 text-red-700 text-xs shrink-0">刪除規則</button>
       </div>
     `).join('');
+  }
+
+  tagPaymentBindingsHtml() {
+    const bindings = normalizeTagPaymentBindings(this.app.state.settings.tagPaymentBindings);
+    if (!bindings.length) return '<p class="text-xs text-wabi-text-secondary">尚未建立標籤支付綁定</p>';
+    const presets = this.app.state.settings.redeemUrlPresets || [];
+    return bindings.map((binding) => {
+      const preset = presets.find((item) => item.id === binding.presetId);
+      const presetLabel = preset ? preset.label : '（預設已刪除）';
+      return `
+      <div class="flex items-center justify-between gap-2 py-1">
+        <span class="text-sm min-w-0 flex-1 break-words">#${escapeHtml(binding.tag)} <span class="text-xs text-wabi-text-secondary">→ ${escapeHtml(presetLabel)}</span></span>
+        <button type="button" data-remove-tag-payment-binding="${escapeHtml(binding.tag)}" class="px-2 py-1 rounded bg-red-100 text-red-700 text-xs shrink-0">刪除綁定</button>
+      </div>`;
+    }).join('');
   }
 
   quickTagsHtml() {
@@ -696,6 +712,20 @@ export class SettingsPage {
                 <button type="button" id="tag-rule-add-button" class="px-4 py-2 rounded-lg bg-wabi-primary text-white text-sm">新增規則</button>
               </div>
             </div>
+          </div>
+          <div class="space-y-2">
+            <p class="text-xs text-wabi-text-secondary">標籤綁定行動支付（票券有此標籤、且沒有自己的兌換網址時，核銷畫面改開綁定的支付）</p>
+            <div>${this.tagPaymentBindingsHtml()}</div>
+            ${(this.app.state.settings.redeemUrlPresets || []).length ? `
+            <div class="space-y-2">
+              <input id="tag-payment-tag-input" placeholder="標籤，如 全家" class="w-full rounded-lg border border-wabi-border px-3 py-2 text-sm" />
+              <div class="flex gap-2">
+                <select id="tag-payment-preset-select" class="min-w-0 flex-1 rounded-lg border border-wabi-border px-3 py-2 text-sm">
+                  ${(this.app.state.settings.redeemUrlPresets || []).map((preset) => `<option value="${escapeHtml(preset.id)}">${escapeHtml(preset.label)}</option>`).join('')}
+                </select>
+                <button type="button" id="tag-payment-add-button" class="px-4 py-2 rounded-lg bg-wabi-primary text-white text-sm shrink-0">新增綁定</button>
+              </div>
+            </div>` : '<p class="text-xs text-wabi-text-secondary">尚未建立兌換網址預設，請先到「兌換網址預設」區新增（例如 全家支付）</p>'}
           </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" id="collect-ticket-tags" class="px-3 py-2 rounded-lg bg-wabi-primary/10 text-wabi-primary text-sm">一鍵檢查全部票卡標籤並加入選單</button>
@@ -1870,6 +1900,46 @@ export class SettingsPage {
         this.app.state.settings = { ...this.app.state.settings, tagKeywordRules: rules };
         await this.app.persistSettings();
         showToast('關鍵字標籤規則已刪除', 'success', 900);
+        this.render();
+      });
+    });
+
+    const addTagPaymentBinding = async () => {
+      const tagInput = root.querySelector('#tag-payment-tag-input');
+      const presetSelect = root.querySelector('#tag-payment-preset-select');
+      const tag = (tagInput?.value || '').trim();
+      if (!tag) {
+        showToast('請先輸入標籤', 'error');
+        tagInput?.focus();
+        return;
+      }
+      const presetId = presetSelect?.value || '';
+      if (!presetId) {
+        showToast('請先建立兌換網址預設', 'error');
+        return;
+      }
+      // 同一標籤重複新增視為改綁：先移除舊的再加入。
+      const bindings = normalizeTagPaymentBindings([
+        ...(this.app.state.settings.tagPaymentBindings || [])
+          .filter((binding) => String(binding?.tag || '').trim().toLocaleLowerCase() !== tag.toLocaleLowerCase()),
+        { tag, presetId },
+      ]);
+      this.app.state.settings = { ...this.app.state.settings, tagPaymentBindings: bindings };
+      await this.app.persistSettings();
+      showToast('標籤支付綁定已新增', 'success', 900);
+      this.render();
+    };
+    root.querySelector('#tag-payment-add-button')?.addEventListener('click', addTagPaymentBinding);
+
+    root.querySelectorAll('[data-remove-tag-payment-binding]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const tag = btn.dataset.removeTagPaymentBinding;
+        if (!tag) return;
+        const bindings = normalizeTagPaymentBindings(this.app.state.settings.tagPaymentBindings)
+          .filter((binding) => binding.tag !== tag);
+        this.app.state.settings = { ...this.app.state.settings, tagPaymentBindings: bindings };
+        await this.app.persistSettings();
+        showToast('標籤支付綁定已刪除', 'success', 900);
         this.render();
       });
     });
