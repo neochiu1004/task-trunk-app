@@ -1802,6 +1802,7 @@ export class TicketsPage {
                   ${batchButton('remove-tag', '批次移標籤', 'px-3 py-1 rounded-lg bg-wabi-primary/10 text-wabi-primary text-xs')}
                   ${batchButton('apply-template', '批次套用範本', 'px-3 py-1 rounded-lg bg-wabi-primary/10 text-wabi-primary text-xs')}
                   ${batchButton('set-redeem-url', '批次設定兌換網址', 'px-3 py-1 rounded-lg bg-wabi-accent/40 text-wabi-primary text-xs')}
+                  ${batchButton('remove-redeem-url', '批次移除兌換網址', 'px-3 py-1 rounded-lg bg-red-100 text-red-700 text-xs')}
                 `}
             </div>
           </div>
@@ -2501,6 +2502,11 @@ export class TicketsPage {
           if (!ok) return;
         }
 
+        if (action === 'remove-redeem-url') {
+          const ok = window.confirm(`確定移除選取的 ${ids.length} 張票券的兌換網址？`);
+          if (!ok) return;
+        }
+
         if (action === 'add-tag') {
           const picked = await this.pickTagsForBatch('add');
           if (picked.cancelled) return;
@@ -2547,6 +2553,18 @@ export class TicketsPage {
           await this.app.persistTasks();
           finishBatch();
           showToast('已更新批次兌換網址', 'success');
+          this.render();
+          return;
+        }
+
+        if (action === 'remove-redeem-url') {
+          this.app.state.tasks = this.app.state.tasks.map((ticket) => {
+            if (!ids.includes(ticket.id)) return ticket;
+            return { ...ticket, redeemUrl: '' };
+          });
+          await this.app.persistTasks();
+          finishBatch();
+          showToast('已移除批次兌換網址', 'success');
           this.render();
           return;
         }

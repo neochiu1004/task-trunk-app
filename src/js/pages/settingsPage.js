@@ -150,6 +150,30 @@ export class SettingsPage {
     }).join('');
   }
 
+  tagPaymentFormHtml() {
+    const presets = this.app.state.settings.redeemUrlPresets || [];
+    // 標籤選單：票券上用過的標籤 ∪ 快速標籤選單，去重排序。
+    const existingTags = [...new Set([
+      ...(this.app.state.settings.quickTags || []),
+      ...this.app.state.tasks.flatMap((ticket) => ticket.tags || []),
+    ].map((tag) => String(tag || '').trim()).filter(Boolean))].sort();
+    if (!existingTags.length) {
+      return '<p class="text-xs text-wabi-text-secondary">尚無現有標籤可選（先在票券上加標籤，或到上方快速標籤新增）</p>';
+    }
+    return `
+            <div class="space-y-2">
+              <select id="tag-payment-tag-select" class="w-full rounded-lg border border-wabi-border px-3 py-2 text-sm">
+                ${existingTags.map((tag) => `<option value="${escapeHtml(tag)}">${escapeHtml(tag)}</option>`).join('')}
+              </select>
+              <div class="flex gap-2">
+                <select id="tag-payment-preset-select" class="min-w-0 flex-1 rounded-lg border border-wabi-border px-3 py-2 text-sm">
+                  ${presets.map((preset) => `<option value="${escapeHtml(preset.id)}">${escapeHtml(preset.label)}</option>`).join('')}
+                </select>
+                <button type="button" id="tag-payment-add-button" class="px-4 py-2 rounded-lg bg-wabi-primary text-white text-sm shrink-0">新增綁定</button>
+              </div>
+            </div>`;
+  }
+
   quickTagsHtml() {
     const tags = [...new Set(this.app.state.settings.quickTags || [])].filter(Boolean);
     if (!tags.length) return '<p class="text-xs text-wabi-text-secondary">尚未建立快速標籤</p>';
@@ -716,16 +740,7 @@ export class SettingsPage {
           <div class="space-y-2">
             <p class="text-xs text-wabi-text-secondary">標籤綁定行動支付（票券有此標籤、且沒有自己的兌換網址時，核銷畫面改開綁定的支付）</p>
             <div>${this.tagPaymentBindingsHtml()}</div>
-            ${(this.app.state.settings.redeemUrlPresets || []).length ? `
-            <div class="space-y-2">
-              <input id="tag-payment-tag-input" placeholder="標籤，如 全家" class="w-full rounded-lg border border-wabi-border px-3 py-2 text-sm" />
-              <div class="flex gap-2">
-                <select id="tag-payment-preset-select" class="min-w-0 flex-1 rounded-lg border border-wabi-border px-3 py-2 text-sm">
-                  ${(this.app.state.settings.redeemUrlPresets || []).map((preset) => `<option value="${escapeHtml(preset.id)}">${escapeHtml(preset.label)}</option>`).join('')}
-                </select>
-                <button type="button" id="tag-payment-add-button" class="px-4 py-2 rounded-lg bg-wabi-primary text-white text-sm shrink-0">新增綁定</button>
-              </div>
-            </div>` : '<p class="text-xs text-wabi-text-secondary">尚未建立兌換網址預設，請先到「兌換網址預設」區新增（例如 全家支付）</p>'}
+            ${(this.app.state.settings.redeemUrlPresets || []).length ? this.tagPaymentFormHtml() : '<p class="text-xs text-wabi-text-secondary">尚未建立兌換網址預設，請先到「兌換網址預設」區新增（例如 全家支付）</p>'}
           </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" id="collect-ticket-tags" class="px-3 py-2 rounded-lg bg-wabi-primary/10 text-wabi-primary text-sm">一鍵檢查全部票卡標籤並加入選單</button>
@@ -1905,12 +1920,11 @@ export class SettingsPage {
     });
 
     const addTagPaymentBinding = async () => {
-      const tagInput = root.querySelector('#tag-payment-tag-input');
+      const tagSelect = root.querySelector('#tag-payment-tag-select');
       const presetSelect = root.querySelector('#tag-payment-preset-select');
-      const tag = (tagInput?.value || '').trim();
+      const tag = (tagSelect?.value || '').trim();
       if (!tag) {
-        showToast('請先輸入標籤', 'error');
-        tagInput?.focus();
+        showToast('尚無現有標籤可選', 'error');
         return;
       }
       const presetId = presetSelect?.value || '';
