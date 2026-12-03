@@ -5,6 +5,7 @@ import {
   generateId,
   matchTagKeywordRules,
   parseTags,
+  resolveTicketPaymentBinding,
   showToast,
   tagsToText,
   parseExpiryText,
@@ -204,6 +205,7 @@ export class AddPage {
               <option value="">套用兌換網址預設</option>
               ${(this.app.state.settings.redeemUrlPresets || []).map((preset) => `<option value="${preset.id}">${escapeHtml(preset.label)}</option>`).join('')}
             </select>
+            <p id="bound-payment-hint" class="hidden mt-2 text-xs text-wabi-text-secondary"></p>
           </div>
 
           ${editing?.completed || editing?.isDeleted ? '' : `
@@ -344,7 +346,27 @@ export class AddPage {
           ? selected.map((tag) => `<span class="inline-flex items-center gap-1 rounded-full border border-wabi-primary/20 bg-wabi-primary/10 px-2.5 py-1 text-xs font-semibold text-wabi-primary">#${escapeHtml(tag)}<button type="button" data-remove-tag="${escapeHtml(tag)}" class="ml-0.5 leading-none text-wabi-primary" aria-label="移除標籤 ${escapeHtml(tag)}">×</button></span>`).join('')
           : '<span class="text-xs text-wabi-text-secondary">尚未選擇標籤</span>';
       }
+      updateBoundPaymentHint();
     };
+
+    // 兌換網址下方提示：自己沒填網址、但目前標籤有綁定行動支付時，顯示實際會開的預設。
+    const boundPaymentHint = root.querySelector('#bound-payment-hint');
+    const redeemUrlInput = root.querySelector('#redeem-url');
+    const updateBoundPaymentHint = () => {
+      if (!boundPaymentHint) return;
+      const ownUrl = (redeemUrlInput?.value || '').trim();
+      const binding = ownUrl
+        ? null
+        : resolveTicketPaymentBinding({ tags: parseTags(tagsInput?.value || '') }, this.app.state.settings);
+      if (!binding) {
+        boundPaymentHint.classList.add('hidden');
+        boundPaymentHint.textContent = '';
+        return;
+      }
+      boundPaymentHint.textContent = `未設定兌換網址 — 將依標籤『${binding.tag}』開啟『${binding.label || '行動支付'}』`;
+      boundPaymentHint.classList.remove('hidden');
+    };
+    redeemUrlInput?.addEventListener('input', updateBoundPaymentHint);
 
     const serialScanHint = root.querySelector('#serial-scan-hint');
     const showSerialScanHint = () => serialScanHint?.classList.remove('hidden');
@@ -411,6 +433,7 @@ export class AddPage {
       } else {
         root.querySelector('#redeem-url-preset').value = '';
       }
+      updateBoundPaymentHint();
       if (showAppliedToast) showToast('已套用範本', 'success');
     };
 
@@ -548,6 +571,7 @@ export class AddPage {
       const preset = (this.app.state.settings.redeemUrlPresets || []).find((p) => p.id === presetId);
       if (!preset) return;
       root.querySelector('#redeem-url').value = preset.url || '';
+      updateBoundPaymentHint();
       showToast(`已套用預設網址：${preset.label}`, 'success');
     });
 

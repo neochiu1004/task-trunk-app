@@ -247,24 +247,31 @@ export function normalizeTagPaymentBindings(bindings) {
   return normalized;
 }
 
+// 找出票券命中的標籤支付綁定（照票券標籤順序，第一個有綁定且預設存在的勝出）。
+// 回傳 { tag, presetId, label, url }，沒命中回傳 null。
+export function resolveTicketPaymentBinding(ticket, settings) {
+  const presets = settings?.redeemUrlPresets || [];
+  if (!presets.length) return null;
+  const bindings = normalizeTagPaymentBindings(settings?.tagPaymentBindings);
+  if (!bindings.length) return null;
+  const bindingByTag = new Map(bindings.map((binding) => [binding.tag.toLocaleLowerCase(), binding]));
+  for (const tag of ticket?.tags || []) {
+    const binding = bindingByTag.get(String(tag || '').trim().toLocaleLowerCase());
+    if (!binding) continue;
+    const preset = presets.find((item) => item.id === binding.presetId);
+    const url = String(preset?.url || '').trim();
+    if (!preset || !url) continue;
+    return { tag: binding.tag, presetId: binding.presetId, label: preset.label || '', url };
+  }
+  return null;
+}
+
 // 票券實際要開的行動支付網址：票券自己的兌換網址優先，
 // 沒有才依標籤綁定找預設網址（照票券標籤順序，第一個有綁定的勝出）。
 export function resolveTicketPaymentUrl(ticket, settings) {
   const ownUrl = String(ticket?.redeemUrl || '').trim();
   if (ownUrl) return ownUrl;
-  const presets = settings?.redeemUrlPresets || [];
-  if (!presets.length) return '';
-  const bindings = normalizeTagPaymentBindings(settings?.tagPaymentBindings);
-  if (!bindings.length) return '';
-  const presetIdByTag = new Map(bindings.map((binding) => [binding.tag.toLocaleLowerCase(), binding.presetId]));
-  for (const tag of ticket?.tags || []) {
-    const presetId = presetIdByTag.get(String(tag || '').trim().toLocaleLowerCase());
-    if (!presetId) continue;
-    const preset = presets.find((item) => item.id === presetId);
-    const url = String(preset?.url || '').trim();
-    if (url) return url;
-  }
-  return '';
+  return resolveTicketPaymentBinding(ticket, settings)?.url || '';
 }
 
 export function isValidUrl(url) {
