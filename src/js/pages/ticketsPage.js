@@ -752,7 +752,7 @@ export class TicketsPage {
         <div id="redeemed-stamp" class="${ticket.completed ? '' : 'hidden'} pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rotate-[-12deg] rounded-lg border-4 border-red-600 bg-white/75 px-4 py-1.5 text-3xl font-black tracking-widest text-red-600 opacity-90">已核銷</div>
         <div class="absolute right-4 bottom-4 z-30 flex flex-col items-end gap-2">
           <button type="button" data-pure-payment data-redeem-keepopen="1" class="hidden min-h-11 px-5 rounded-full bg-wabi-primary/90 text-white text-sm font-semibold shadow-lg backdrop-blur-sm">開啟行動支付</button>
-          <button type="button" data-pure-redeem data-redeem-keepopen="1" class="hidden min-h-11 px-5 rounded-full bg-emerald-600/90 text-white text-sm font-semibold shadow-lg backdrop-blur-sm">標記核銷</button>
+          <button type="button" data-pure-redeem data-redeem-keepopen="1" class="hidden min-h-11 px-5 rounded-full ${ticket.completed ? 'bg-red-600/90' : 'bg-emerald-600/90'} text-white text-sm font-semibold shadow-lg backdrop-blur-sm">${ticket.completed ? '移至回收桶' : '標記核銷'}</button>
         </div>
         <div id="redeem-header" data-redeem-keepopen="1" class="flex items-start justify-between gap-3 mb-2 md:mb-3">
           <div class="min-w-0">
@@ -778,7 +778,7 @@ export class TicketsPage {
 
         <div id="redeem-footer" data-redeem-keepopen="1" class="mt-3 md:mt-4 grid ${hasPayments ? 'grid-cols-3' : 'grid-cols-2'} gap-2 border-t border-wabi-border pt-3">
           <button type="button" data-redeem-exit data-redeem-keepopen="1" class="min-h-11 rounded-lg border border-wabi-border bg-white text-sm md:text-base">離開</button>
-          <button type="button" data-confirm-redeem data-redeem-keepopen="1" class="min-h-11 rounded-lg bg-emerald-600 text-white text-sm md:text-base ${ticket.completed ? 'opacity-50 cursor-not-allowed' : ''}" ${ticket.completed ? 'disabled aria-disabled="true"' : ''}>${ticket.completed ? '已標記核銷' : '標記核銷'}</button>
+          <button type="button" data-confirm-redeem data-redeem-keepopen="1" class="min-h-11 rounded-lg ${ticket.completed ? 'bg-red-600' : 'bg-emerald-600'} text-white text-sm md:text-base">${ticket.completed ? '移至回收桶' : '標記核銷'}</button>
           ${hasPayments ? '<button type="button" data-open-redeem-url data-redeem-keepopen="1" class="min-h-11 rounded-lg bg-wabi-accent/30 text-wabi-primary text-sm md:text-base">前往行動支付</button>' : ''}
         </div>
       </div>
@@ -813,7 +813,18 @@ export class TicketsPage {
       modeSwitch?.classList.toggle('hidden', immersiveOriginal);
       footer?.classList.toggle('hidden', pureFullscreen);
       redeemedStamp?.classList.toggle('hidden', pureFullscreen || !ticket.completed);
-      pureRedeemButton?.classList.toggle('hidden', !(pureFullscreen && !ticket.completed));
+      pureRedeemButton?.classList.toggle('hidden', !pureFullscreen);
+      // 核銷按鈕兩段式：未核銷「標記核銷」（綠），已核銷「移至回收桶」（紅）。
+      if (confirmRedeemButton) {
+        confirmRedeemButton.textContent = ticket.completed ? '移至回收桶' : '標記核銷';
+        confirmRedeemButton.classList.toggle('bg-red-600', ticket.completed);
+        confirmRedeemButton.classList.toggle('bg-emerald-600', !ticket.completed);
+      }
+      if (pureRedeemButton) {
+        pureRedeemButton.textContent = ticket.completed ? '移至回收桶' : '標記核銷';
+        pureRedeemButton.classList.toggle('bg-red-600/90', ticket.completed);
+        pureRedeemButton.classList.toggle('bg-emerald-600/90', !ticket.completed);
+      }
       purePaymentButton?.classList.toggle('hidden', !(pureFullscreen && hasPayments));
 
       if (shell) {
@@ -1090,14 +1101,8 @@ export class TicketsPage {
         await this.app.persistTasks();
         await this.app.sendRedeemNotification(ticket);
 
-        redeemedStamp?.classList.remove('hidden');
-        pureRedeemButton?.classList.add('hidden');
-        if (confirmRedeemButton) {
-          confirmRedeemButton.disabled = true;
-          confirmRedeemButton.textContent = '已標記核銷';
-          confirmRedeemButton.classList.add('opacity-50', 'cursor-not-allowed');
-        }
-        showToast('已標記核銷，票券仍保留在核銷畫面；可再移至回收桶', 'success', 4200);
+        updateModeButtonState();
+        showToast('已標記核銷', 'success');
       } finally {
         redeeming = false;
       }
@@ -1128,14 +1133,33 @@ export class TicketsPage {
       });
     });
 
+    // 已核銷後同一顆按鈕變「移至回收桶」：回收、關核銷畫面、回清單（不跳確認，回收桶可回復）。
+    const moveTicketToTrash = async () => {
+      if (redeeming) return;
+      redeeming = true;
+      try {
+        ticket.isDeleted = true;
+        ticket.deletedAt = Date.now();
+        ticket.pinned = false;
+        await this.app.persistTasks();
+        cleanup();
+        this.render();
+        showToast('已移至回收桶', 'success');
+      } finally {
+        redeeming = false;
+      }
+    };
+
     modal.querySelector('[data-confirm-redeem]')?.addEventListener('click', () => {
-      redeemTicket({ requireRedeemConfirm: true });
+      if (ticket.completed) moveTicketToTrash();
+      else redeemTicket({ requireRedeemConfirm: true });
     });
 
     pureRedeemButton?.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      redeemTicket({ requireRedeemConfirm: true });
+      if (ticket.completed) moveTicketToTrash();
+      else redeemTicket({ requireRedeemConfirm: true });
     });
 
     purePaymentButton?.addEventListener('click', (event) => {
