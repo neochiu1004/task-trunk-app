@@ -3,7 +3,6 @@ import {
   escapeHtml,
   formatDateTimeWithSeconds,
   parseTags,
-  resolveTicketPaymentUrl,
   showToast,
   normalizeDateInput,
   GLASS_CARD_OPACITY,
@@ -601,60 +600,57 @@ export class TicketsPage {
     });
   }
 
-  pickRedeemUrlForBatch() {
-    const presets = this.app.state.settings.redeemUrlPresets || [];
-    return new Promise((resolve) => {
-      const modal = document.createElement('div');
-      modal.className = 'fixed inset-0 z-[90] bg-black/45 backdrop-blur-sm flex items-center justify-center p-4';
-      modal.innerHTML = `
-        <div class="w-full max-w-md rounded-2xl border border-wabi-border bg-white shadow-2xl p-4">
-          <h3 class="text-lg font-semibold text-wabi-primary mb-1">批次設定兌換網址</h3>
-          <p class="text-sm text-wabi-text-secondary mb-3">可直接選預設網址，或輸入自訂網址</p>
-          ${presets.length ? `
-            <div class="space-y-2 max-h-40 overflow-auto mb-3">
-              ${presets.map((preset, index) => `
-                <button type="button" data-pick-preset="${index}" class="w-full text-left px-3 py-2 rounded-lg border border-wabi-border hover:bg-wabi-primary/5">
-                  <p class="text-sm font-medium truncate">${escapeHtml(preset.label)}</p>
-                  <p class="text-xs text-wabi-text-secondary truncate">${escapeHtml(preset.url || '')}</p>
-                </button>
-              `).join('')}
-            </div>
-          ` : '<p class="text-xs text-wabi-text-secondary mb-3">尚未建立兌換網址預設</p>'}
-          <input id="batch-redeem-url-input" placeholder="https://..." class="w-full px-3 py-2 rounded-lg border border-wabi-border mb-3" />
-          <div class="flex gap-2 justify-end">
-            <button type="button" data-clear-url class="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm">清除網址</button>
-            <button type="button" data-cancel-url class="px-3 py-2 rounded-lg border border-wabi-border text-sm">取消</button>
-            <button type="button" data-confirm-url class="px-3 py-2 rounded-lg bg-wabi-primary text-white text-sm">套用</button>
-          </div>
+  // 行動支付清單：列出全部支付，點哪個開哪個（沒有預設支付）。
+  openPaymentPicker() {
+    const presets = (this.app.state.settings.redeemUrlPresets || [])
+      .filter((preset) => String(preset?.url || '').trim());
+    if (!presets.length) {
+      showToast('尚未建立行動支付，請先到設定「行動支付清單」新增', 'error');
+      return;
+    }
+    const modal = document.createElement('div');
+    modal.className = 'fixed inset-0 z-[110] bg-black/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4';
+    modal.innerHTML = `
+      <div class="w-full max-w-md rounded-t-2xl sm:rounded-2xl border border-wabi-border bg-white shadow-2xl p-4">
+        <h3 class="text-lg font-semibold text-wabi-primary mb-3">選擇行動支付</h3>
+        <div class="space-y-2 max-h-[60vh] overflow-auto">
+          ${presets.map((preset, index) => `
+            <button type="button" data-pick-payment="${index}" class="w-full text-left px-4 py-3 rounded-xl border border-wabi-border hover:bg-wabi-primary/5 active:bg-wabi-primary/10">
+              <p class="text-base font-semibold truncate">${escapeHtml(preset.label || '未命名支付')}</p>
+              <p class="text-xs text-wabi-text-secondary truncate">${escapeHtml(preset.url || '')}</p>
+            </button>
+          `).join('')}
         </div>
-      `;
+        <button type="button" data-cancel-payment class="mt-3 w-full min-h-11 rounded-xl border border-wabi-border text-sm">取消</button>
+      </div>
+    `;
 
-      const cleanup = (value, cancelled = false) => {
-        modal.remove();
-        resolve({ value, cancelled });
-      };
+    const cleanup = () => {
+      modal.remove();
+      window.removeEventListener('keydown', onKeydown, true);
+    };
+    // capture 攔截 Escape，避免連核銷畫面一起關掉。
+    const onKeydown = (event) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      cleanup();
+    };
 
-      modal.addEventListener('click', (event) => {
-        if (event.target === modal) cleanup('', true);
-      });
-
-      const input = modal.querySelector('#batch-redeem-url-input');
-      modal.querySelectorAll('[data-pick-preset]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const index = Number(btn.dataset.pickPreset);
-          const picked = presets[index];
-          if (!picked) return;
-          input.value = picked.url || '';
-        });
-      });
-
-      modal.querySelector('[data-clear-url]')?.addEventListener('click', () => cleanup('', false));
-      modal.querySelector('[data-cancel-url]')?.addEventListener('click', () => cleanup('', true));
-      modal.querySelector('[data-confirm-url]')?.addEventListener('click', () => cleanup((input.value || '').trim(), false));
-
-      document.body.appendChild(modal);
-      input.focus();
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) cleanup();
     });
+    modal.querySelectorAll('[data-pick-payment]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const picked = presets[Number(btn.dataset.pickPayment)];
+        cleanup();
+        if (picked?.url) window.open(picked.url, '_blank', 'noopener');
+      });
+    });
+    modal.querySelector('[data-cancel-payment]')?.addEventListener('click', cleanup);
+
+    document.body.appendChild(modal);
+    window.addEventListener('keydown', onKeydown, true);
   }
 
   pickTagsForBatch(mode = 'add') {
@@ -740,8 +736,9 @@ export class TicketsPage {
       return;
     }
 
-    // 行動支付網址：票券自己的兌換網址優先，沒有才用標籤綁定的預設。
-    const paymentUrl = resolveTicketPaymentUrl(ticket, this.app.state.settings);
+    // 行動支付：清單非空才顯示支付按鈕，點了開清單選支付（沒有預設）。
+    const hasPayments = (this.app.state.settings.redeemUrlPresets || [])
+      .some((preset) => String(preset?.url || '').trim());
 
     const bcid = resolveBarcodeBcid(ticket.barcodeFormat);
     const safeBcid = ['qrcode', 'datamatrix', 'azteccode', 'pdf417', 'maxicode'].includes(bcid)
@@ -779,10 +776,10 @@ export class TicketsPage {
 
         <div id="redeem-preview-wrap" class="flex-1 min-h-0 rounded-lg border border-wabi-border bg-slate-100 p-0 flex items-center justify-center overflow-hidden"></div>
 
-        <div id="redeem-footer" data-redeem-keepopen="1" class="mt-3 md:mt-4 grid grid-cols-3 gap-2 border-t border-wabi-border pt-3">
+        <div id="redeem-footer" data-redeem-keepopen="1" class="mt-3 md:mt-4 grid ${hasPayments ? 'grid-cols-3' : 'grid-cols-2'} gap-2 border-t border-wabi-border pt-3">
           <button type="button" data-redeem-exit data-redeem-keepopen="1" class="min-h-11 rounded-lg border border-wabi-border bg-white text-sm md:text-base">離開</button>
           <button type="button" data-confirm-redeem data-redeem-keepopen="1" class="min-h-11 rounded-lg bg-emerald-600 text-white text-sm md:text-base ${ticket.completed ? 'opacity-50 cursor-not-allowed' : ''}" ${ticket.completed ? 'disabled aria-disabled="true"' : ''}>${ticket.completed ? '已標記核銷' : '標記核銷'}</button>
-          <button type="button" data-open-redeem-url data-redeem-keepopen="1" class="min-h-11 rounded-lg bg-wabi-accent/30 text-wabi-primary text-sm md:text-base ${paymentUrl ? '' : 'opacity-50 cursor-not-allowed'}" ${paymentUrl ? '' : 'disabled aria-disabled="true"'}>前往行動支付</button>
+          ${hasPayments ? '<button type="button" data-open-redeem-url data-redeem-keepopen="1" class="min-h-11 rounded-lg bg-wabi-accent/30 text-wabi-primary text-sm md:text-base">前往行動支付</button>' : ''}
         </div>
       </div>
     `;
@@ -817,7 +814,7 @@ export class TicketsPage {
       footer?.classList.toggle('hidden', pureFullscreen);
       redeemedStamp?.classList.toggle('hidden', pureFullscreen || !ticket.completed);
       pureRedeemButton?.classList.toggle('hidden', !(pureFullscreen && !ticket.completed));
-      purePaymentButton?.classList.toggle('hidden', !(pureFullscreen && paymentUrl));
+      purePaymentButton?.classList.toggle('hidden', !(pureFullscreen && hasPayments));
 
       if (shell) {
         shell.classList.toggle('p-0', immersiveOriginal);
@@ -1144,13 +1141,13 @@ export class TicketsPage {
     purePaymentButton?.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      if (paymentUrl) window.open(paymentUrl, '_blank', 'noopener');
+      this.openPaymentPicker();
     });
 
     modal.querySelector('[data-open-redeem-url]')?.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
-      if (paymentUrl) window.open(paymentUrl, '_blank', 'noopener');
+      this.openPaymentPicker();
     });
 
     previewWrap?.addEventListener('click', (event) => {
@@ -1256,6 +1253,8 @@ export class TicketsPage {
     const cardBgColor = options.cardBgColor || '#ffffff';
     const cardBorderColor = options.cardBorderColor || '#d7e3f0';
     const duplicateSerials = getDuplicateSerialSet(this.app.state.tasks);
+    const hasPayments = (this.app.state.settings.redeemUrlPresets || [])
+      .some((preset) => String(preset?.url || '').trim());
     if (!tickets.length) {
       const meta = VIEW_META[this.view];
       const hasScope = !!this.app.state.ui.search.trim() || (this.app.state.ui.activeTags || []).length > 0;
@@ -1415,8 +1414,7 @@ export class TicketsPage {
           ? ''
           : '<button data-action="delete" class="px-3 py-1 rounded-lg bg-red-100 text-red-700 text-xs">移至回收桶</button>';
 
-      const ticketPaymentUrl = resolveTicketPaymentUrl(ticket, this.app.state.settings);
-      const redeemButton = ticketPaymentUrl && !ticket.isDeleted
+      const redeemButton = hasPayments && !ticket.isDeleted
         ? this.view === 'active'
           ? '<button data-action="redeem" class="px-3 py-1 rounded-lg bg-wabi-accent/30 text-wabi-primary text-xs">開啟支付</button>'
           : this.view === 'completed'
@@ -1801,8 +1799,6 @@ export class TicketsPage {
                   ${batchButton('add-tag', '批次加標籤', 'px-3 py-1 rounded-lg bg-wabi-primary/10 text-wabi-primary text-xs')}
                   ${batchButton('remove-tag', '批次移標籤', 'px-3 py-1 rounded-lg bg-wabi-primary/10 text-wabi-primary text-xs')}
                   ${batchButton('apply-template', '批次套用範本', 'px-3 py-1 rounded-lg bg-wabi-primary/10 text-wabi-primary text-xs')}
-                  ${batchButton('set-redeem-url', '批次設定兌換網址', 'px-3 py-1 rounded-lg bg-wabi-accent/40 text-wabi-primary text-xs')}
-                  ${batchButton('remove-redeem-url', '批次移除兌換網址', 'px-3 py-1 rounded-lg bg-red-100 text-red-700 text-xs')}
                 `}
             </div>
           </div>
@@ -1940,9 +1936,7 @@ export class TicketsPage {
         }
 
         if (action === 'redeem') {
-          const url = resolveTicketPaymentUrl(ticket, this.app.state.settings);
-          if (!url) return;
-          window.open(url, '_blank', 'noopener');
+          this.openPaymentPicker();
           return;
         }
 
@@ -2502,11 +2496,6 @@ export class TicketsPage {
           if (!ok) return;
         }
 
-        if (action === 'remove-redeem-url') {
-          const ok = window.confirm(`確定移除選取的 ${ids.length} 張票券的兌換網址？`);
-          if (!ok) return;
-        }
-
         if (action === 'add-tag') {
           const picked = await this.pickTagsForBatch('add');
           if (picked.cancelled) return;
@@ -2542,33 +2531,6 @@ export class TicketsPage {
           return;
         }
 
-        if (action === 'set-redeem-url') {
-          const picked = await this.pickRedeemUrlForBatch();
-          if (picked.cancelled) return;
-          const url = picked.value || '';
-          this.app.state.tasks = this.app.state.tasks.map((ticket) => {
-            if (!ids.includes(ticket.id)) return ticket;
-            return { ...ticket, redeemUrl: url };
-          });
-          await this.app.persistTasks();
-          finishBatch();
-          showToast('已更新批次兌換網址', 'success');
-          this.render();
-          return;
-        }
-
-        if (action === 'remove-redeem-url') {
-          this.app.state.tasks = this.app.state.tasks.map((ticket) => {
-            if (!ids.includes(ticket.id)) return ticket;
-            return { ...ticket, redeemUrl: '' };
-          });
-          await this.app.persistTasks();
-          finishBatch();
-          showToast('已移除批次兌換網址', 'success');
-          this.render();
-          return;
-        }
-
         if (action === 'apply-template') {
           if (!this.app.state.templates.length) {
             showToast('尚無可用範本', 'error');
@@ -2580,18 +2542,12 @@ export class TicketsPage {
           if (template.serial) impactedFields.push('序號');
           if (template.image) impactedFields.push('圖片');
           if (Array.isArray(template.tags) && template.tags.length > 0) impactedFields.push('標籤');
-          if (template.redeemUrlPresetId || template.redeemUrl) impactedFields.push('兌換網址');
           if (template.barcodeFormat) impactedFields.push('條碼格式');
           const ok = window.confirm(
             `將對 ${ids.length} 張票券套用範本「${template.label || template.productName || '未命名範本'}」。\n` +
             `預計覆蓋欄位：${impactedFields.join('、')}\n是否繼續？`
           );
           if (!ok) return;
-
-          const preset = template.redeemUrlPresetId
-            ? (this.app.state.settings.redeemUrlPresets || []).find((item) => item.id === template.redeemUrlPresetId)
-            : null;
-          const resolvedRedeemUrl = preset?.url || template.redeemUrl || '';
 
           this.app.state.tasks = this.app.state.tasks.map((ticket) => {
             if (!ids.includes(ticket.id)) return ticket;
@@ -2601,7 +2557,6 @@ export class TicketsPage {
               serial: template.serial || ticket.serial,
               image: template.image || ticket.image,
               tags: Array.isArray(template.tags) && template.tags.length > 0 ? [...template.tags] : ticket.tags,
-              redeemUrl: resolvedRedeemUrl || ticket.redeemUrl,
               barcodeFormat: template.barcodeFormat || ticket.barcodeFormat,
             };
           });

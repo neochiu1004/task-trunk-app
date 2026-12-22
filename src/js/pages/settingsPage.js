@@ -7,7 +7,6 @@ import {
   formatDateTime,
   matchTagKeywordRules,
   normalizeTagKeywordRules,
-  normalizeTagPaymentBindings,
   parseTags,
   sendTelegramMessage,
   showToast,
@@ -57,7 +56,6 @@ export class SettingsPage {
     };
     this.batchImportStatus = '';
     this.batchImportPreview = '';
-    this.batchImportRedeemPresetId = '';
     this.currentTab = 'general';
   }
 
@@ -100,7 +98,7 @@ export class SettingsPage {
 
   redeemPresetHtml() {
     const presets = this.app.state.settings.redeemUrlPresets || [];
-    if (!presets.length) return '<p class="text-sm text-wabi-text-secondary">尚未建立兌換網址預設</p>';
+    if (!presets.length) return '<p class="text-sm text-wabi-text-secondary">尚未建立行動支付</p>';
     return presets.map((preset) => `
       <div class="flex items-center justify-between gap-2 py-2 border-b border-wabi-border/60">
         <div class="min-w-0">
@@ -133,45 +131,6 @@ export class SettingsPage {
         <button type="button" data-remove-tag-rule="${escapeHtml(rule.tag)}" class="px-2 py-1 rounded bg-red-100 text-red-700 text-xs shrink-0">刪除規則</button>
       </div>
     `).join('');
-  }
-
-  tagPaymentBindingsHtml() {
-    const bindings = normalizeTagPaymentBindings(this.app.state.settings.tagPaymentBindings);
-    if (!bindings.length) return '<p class="text-xs text-wabi-text-secondary">尚未建立標籤支付綁定</p>';
-    const presets = this.app.state.settings.redeemUrlPresets || [];
-    return bindings.map((binding) => {
-      const preset = presets.find((item) => item.id === binding.presetId);
-      const presetLabel = preset ? preset.label : '（預設已刪除）';
-      return `
-      <div class="flex items-center justify-between gap-2 py-1">
-        <span class="text-sm min-w-0 flex-1 break-words">#${escapeHtml(binding.tag)} <span class="text-xs text-wabi-text-secondary">→ ${escapeHtml(presetLabel)}</span></span>
-        <button type="button" data-remove-tag-payment-binding="${escapeHtml(binding.tag)}" class="px-2 py-1 rounded bg-red-100 text-red-700 text-xs shrink-0">刪除綁定</button>
-      </div>`;
-    }).join('');
-  }
-
-  tagPaymentFormHtml() {
-    const presets = this.app.state.settings.redeemUrlPresets || [];
-    // 標籤選單：票券上用過的標籤 ∪ 快速標籤選單，去重排序。
-    const existingTags = [...new Set([
-      ...(this.app.state.settings.quickTags || []),
-      ...this.app.state.tasks.flatMap((ticket) => ticket.tags || []),
-    ].map((tag) => String(tag || '').trim()).filter(Boolean))].sort();
-    if (!existingTags.length) {
-      return '<p class="text-xs text-wabi-text-secondary">尚無現有標籤可選（先在票券上加標籤，或到上方快速標籤新增）</p>';
-    }
-    return `
-            <div class="space-y-2">
-              <select id="tag-payment-tag-select" class="w-full rounded-lg border border-wabi-border px-3 py-2 text-sm">
-                ${existingTags.map((tag) => `<option value="${escapeHtml(tag)}">${escapeHtml(tag)}</option>`).join('')}
-              </select>
-              <div class="flex gap-2">
-                <select id="tag-payment-preset-select" class="min-w-0 flex-1 rounded-lg border border-wabi-border px-3 py-2 text-sm">
-                  ${presets.map((preset) => `<option value="${escapeHtml(preset.id)}">${escapeHtml(preset.label)}</option>`).join('')}
-                </select>
-                <button type="button" id="tag-payment-add-button" class="px-4 py-2 rounded-lg bg-wabi-primary text-white text-sm shrink-0">新增綁定</button>
-              </div>
-            </div>`;
   }
 
   quickTagsHtml() {
@@ -651,11 +610,14 @@ export class SettingsPage {
         </section>
 
         <section class="bg-white border border-wabi-border rounded-2xl p-4 space-y-3">
-          <h2 class="font-semibold text-wabi-primary">兌換網址預設</h2>
+          <div>
+            <h2 class="font-semibold text-wabi-primary">行動支付清單</h2>
+            <p class="text-xs text-wabi-text-secondary mt-1">開啟支付時會列出這份清單，點哪個開哪個（沒有預設支付）。</p>
+          </div>
           <form id="preset-form" class="grid md:grid-cols-3 gap-2 items-end">
-            <input id="preset-label" placeholder="預設名稱" class="rounded-lg border border-wabi-border px-3 py-2" />
+            <input id="preset-label" placeholder="支付名稱，如 全家支付" class="rounded-lg border border-wabi-border px-3 py-2" />
             <input id="preset-url" placeholder="https://..." class="rounded-lg border border-wabi-border px-3 py-2 md:col-span-2" />
-            <button class="rounded-lg bg-wabi-primary text-white px-3 py-2 md:col-span-3">新增預設</button>
+            <button class="rounded-lg bg-wabi-primary text-white px-3 py-2 md:col-span-3">新增支付</button>
           </form>
           <div>${this.redeemPresetHtml()}</div>
         </section>
@@ -690,14 +652,6 @@ export class SettingsPage {
             <p class="text-xs text-wabi-text-secondary mt-1">請直接貼上 ticketNumber、expiryDate、productName、buyer JSON。系統會使用內建票券版型自動產生名稱、期限、序號與 QR code 圖片。</p>
           </div>
           <textarea id="batch-json-input" class="ios-zoom-safe w-full min-h-40 rounded-xl border border-wabi-border bg-white p-3 font-mono" placeholder='[{"ticketNumber":"E123","expiryDate":"2027/02/12","productName":"票券名稱","buyer":"持有人"}]'></textarea>
-          <div>
-            <label class="block text-sm text-wabi-text-secondary mb-1">批量套用支付預設</label>
-            <select id="batch-redeem-preset" class="ios-zoom-safe w-full rounded-xl border border-wabi-border bg-white px-3 py-2">
-              <option value="">不套用支付預設</option>
-              ${(this.app.state.settings.redeemUrlPresets || []).map((preset) => `<option value="${escapeHtml(preset.id)}" ${preset.id === this.batchImportRedeemPresetId ? 'selected' : ''}>${escapeHtml(preset.label)}</option>`).join('')}
-            </select>
-            <p class="mt-1 text-[11px] text-wabi-text-secondary">選擇後，批量新增的每張票券都會帶入該支付網址。</p>
-          </div>
           <p class="text-xs text-purple-700 rounded-xl border border-purple-100 bg-purple-50 px-3 py-2">目前使用內建版型：85 度 C 電子票券</p>
           <button id="batch-import-submit" type="button" class="px-4 py-2 rounded-lg bg-purple-700 text-white">解析並批量新增</button>
           <p id="batch-import-status" class="text-xs text-wabi-text-secondary">${escapeHtml(this.batchImportStatus || '尚未開始批量新增')}</p>
@@ -736,11 +690,6 @@ export class SettingsPage {
                 <button type="button" id="tag-rule-add-button" class="px-4 py-2 rounded-lg bg-wabi-primary text-white text-sm">新增規則</button>
               </div>
             </div>
-          </div>
-          <div class="space-y-2">
-            <p class="text-xs text-wabi-text-secondary">標籤綁定行動支付（票券有此標籤、且沒有自己的兌換網址時，核銷畫面改開綁定的支付）</p>
-            <div>${this.tagPaymentBindingsHtml()}</div>
-            ${(this.app.state.settings.redeemUrlPresets || []).length ? this.tagPaymentFormHtml() : '<p class="text-xs text-wabi-text-secondary">尚未建立兌換網址預設，請先到「兌換網址預設」區新增（例如 全家支付）</p>'}
           </div>
           <div class="flex flex-wrap gap-2">
             <button type="button" id="collect-ticket-tags" class="px-3 py-2 rounded-lg bg-wabi-primary/10 text-wabi-primary text-sm">一鍵檢查全部票卡標籤並加入選單</button>
@@ -783,7 +732,7 @@ export class SettingsPage {
 
       const topLevelSections = Array.from(settingsPage.children).filter((element) => element.tagName === 'SECTION');
       const templateSection = topLevelSections.find((element) => element.querySelector('h2')?.textContent?.includes('範本管理'));
-      const presetSection = topLevelSections.find((element) => element.querySelector('h2')?.textContent?.includes('兌換網址預設'));
+      const presetSection = topLevelSections.find((element) => element.querySelector('h2')?.textContent?.includes('行動支付清單'));
       const importSection = topLevelSections.find((element) => element.querySelector('h2')?.textContent?.includes('資料匯入 / 匯出'));
       const batchSection = topLevelSections.find((element) => element.querySelector('h2')?.textContent?.includes('批量新增票券'));
       const healthSection = topLevelSections.find((element) => element.querySelector('h2')?.textContent?.includes('資料健康檢查'));
@@ -1516,14 +1465,14 @@ export class SettingsPage {
       const label = root.querySelector('#preset-label').value.trim();
       const url = root.querySelector('#preset-url').value.trim();
       if (!label || !url) {
-        showToast('預設名稱與網址必填', 'error');
+        showToast('支付名稱與網址必填', 'error');
         return;
       }
 
       const presets = this.app.state.settings.redeemUrlPresets || [];
       const duplicatedLabel = presets.some((preset) => (preset.label || '').trim().toLowerCase() === label.toLowerCase());
       if (duplicatedLabel) {
-        showToast('已有相同名稱的兌換網址預設', 'error');
+        showToast('已有相同名稱的行動支付', 'error');
         return;
       }
 
@@ -1534,7 +1483,7 @@ export class SettingsPage {
         return (preset.url || '').trim() === normalizedUrl;
       });
       if (duplicatedUrl) {
-        showToast('已有相同網址的兌換網址預設', 'error');
+        showToast('已有相同網址的行動支付', 'error');
         return;
       }
 
@@ -1549,7 +1498,7 @@ export class SettingsPage {
       };
       this.app.state.settings = nextSettings;
       await this.app.persistSettings();
-      showToast('兌換網址預設已新增', 'success');
+      showToast('行動支付已新增', 'success');
       this.render();
     });
 
@@ -1557,29 +1506,15 @@ export class SettingsPage {
       btn.addEventListener('click', async () => {
         const id = btn.dataset.deletePreset;
         const preset = (this.app.state.settings.redeemUrlPresets || []).find((item) => item.id === id);
-        const presetLabel = preset?.label || '未命名預設';
-        const linkedCount = this.app.state.templates.filter((tpl) => tpl.redeemUrlPresetId === id).length;
-        const message = linkedCount > 0
-          ? `確定刪除預設「${presetLabel}」？\n將影響 ${linkedCount} 個範本引用。`
-          : `確定刪除預設「${presetLabel}」？`;
-        if (!window.confirm(message)) return;
+        const presetLabel = preset?.label || '未命名支付';
+        if (!window.confirm(`確定刪除支付「${presetLabel}」？`)) return;
 
-        const nextSettings = {
+        this.app.state.settings = {
           ...this.app.state.settings,
           redeemUrlPresets: (this.app.state.settings.redeemUrlPresets || []).filter((p) => p.id !== id),
         };
-        this.app.state.settings = nextSettings;
-        let cleanedCount = 0;
-        this.app.state.templates = this.app.state.templates.map((tpl) => {
-          if (tpl.redeemUrlPresetId !== id) return tpl;
-          cleanedCount += 1;
-          return { ...tpl, redeemUrlPresetId: '' };
-        });
         await this.app.persistSettings();
-        if (cleanedCount > 0) {
-          await this.app.persistTemplates();
-        }
-        showToast(cleanedCount > 0 ? `已刪除預設並清理 ${cleanedCount} 個範本引用` : '已刪除兌換網址預設', 'success');
+        showToast('已刪除行動支付', 'success');
         this.render();
       });
     });
@@ -1598,10 +1533,6 @@ export class SettingsPage {
       } catch {
         status.textContent = 'JSON 尚未完成或格式錯誤';
       }
-    });
-
-    root.querySelector('#batch-redeem-preset')?.addEventListener('change', (event) => {
-      this.batchImportRedeemPresetId = event.target.value || '';
     });
 
     root.querySelector('#batch-import-submit')?.addEventListener('click', async () => {
@@ -1632,8 +1563,7 @@ export class SettingsPage {
         // Blur before replacing the focused textarea. On iOS PWA, replacing a
         // focused small-text input can leave Safari's visual viewport zoomed in.
         document.activeElement?.blur?.();
-        const preset = (this.app.state.settings.redeemUrlPresets || []).find((item) => item.id === this.batchImportRedeemPresetId);
-        const result = await buildBatchTickets(validation.data, this.app.state.tasks, preset?.url || '');
+        const result = await buildBatchTickets(validation.data, this.app.state.tasks, '');
         this.app.state.tasks = [...result.tickets, ...this.app.state.tasks];
         await this.app.persistTasks();
         this.batchImportPreview = result.tickets[0]?.image || '';
@@ -1915,45 +1845,6 @@ export class SettingsPage {
         this.app.state.settings = { ...this.app.state.settings, tagKeywordRules: rules };
         await this.app.persistSettings();
         showToast('關鍵字標籤規則已刪除', 'success', 900);
-        this.render();
-      });
-    });
-
-    const addTagPaymentBinding = async () => {
-      const tagSelect = root.querySelector('#tag-payment-tag-select');
-      const presetSelect = root.querySelector('#tag-payment-preset-select');
-      const tag = (tagSelect?.value || '').trim();
-      if (!tag) {
-        showToast('尚無現有標籤可選', 'error');
-        return;
-      }
-      const presetId = presetSelect?.value || '';
-      if (!presetId) {
-        showToast('請先建立兌換網址預設', 'error');
-        return;
-      }
-      // 同一標籤重複新增視為改綁：先移除舊的再加入。
-      const bindings = normalizeTagPaymentBindings([
-        ...(this.app.state.settings.tagPaymentBindings || [])
-          .filter((binding) => String(binding?.tag || '').trim().toLocaleLowerCase() !== tag.toLocaleLowerCase()),
-        { tag, presetId },
-      ]);
-      this.app.state.settings = { ...this.app.state.settings, tagPaymentBindings: bindings };
-      await this.app.persistSettings();
-      showToast('標籤支付綁定已新增', 'success', 900);
-      this.render();
-    };
-    root.querySelector('#tag-payment-add-button')?.addEventListener('click', addTagPaymentBinding);
-
-    root.querySelectorAll('[data-remove-tag-payment-binding]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const tag = btn.dataset.removeTagPaymentBinding;
-        if (!tag) return;
-        const bindings = normalizeTagPaymentBindings(this.app.state.settings.tagPaymentBindings)
-          .filter((binding) => binding.tag !== tag);
-        this.app.state.settings = { ...this.app.state.settings, tagPaymentBindings: bindings };
-        await this.app.persistSettings();
-        showToast('標籤支付綁定已刪除', 'success', 900);
         this.render();
       });
     });
