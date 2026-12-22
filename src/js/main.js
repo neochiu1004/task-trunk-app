@@ -226,43 +226,18 @@ class TicketTrunkJijunApp {
         return;
       }
       const inset = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop));
-      // Publish the real keyboard height so pages pad their bottom by that much
-      // and the focused field can scroll above the keyboard inside the app
-      // container. With the inset pinned at 0, iOS panned the visual viewport
-      // instead, and the pan desynced what is drawn from what is tappable
-      // (fields/checkboxes only responded far below their visible position).
-      const keyboardOpen = inset > 80;
-      document.documentElement.style.setProperty('--keyboard-inset-height', keyboardOpen ? `${inset}px` : '0px');
-      document.body.classList.toggle('keyboard-open', keyboardOpen);
-      if (!keyboardOpen && viewport.offsetTop > 0) {
-        // Clear any visual-viewport pan residue left after the keyboard closes.
-        window.scrollTo(0, 0);
-      }
+      // On iPhone we keep the layout stable and let the keyboard float over the page,
+      // so only the bottom nav reacts to keyboard visibility.
+      document.documentElement.style.setProperty('--keyboard-inset-height', '0px');
+      document.body.classList.toggle('keyboard-open', inset > 80);
     };
-
-    const isKeyboardField = (el) => el instanceof HTMLElement
-      && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT'
-        || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'file', 'button', 'submit'].includes(el.type)));
 
     document.addEventListener('focusin', (event) => {
       updateKeyboardInset();
-      const field = event.target;
-      if (!isKeyboardField(field)) return;
-      if (!window.matchMedia('(max-width: 767px)').matches) return;
-      // After the keyboard finishes opening, centre the field inside the app
-      // scroll container so iOS does not need to pan the visual viewport.
-      window.setTimeout(() => {
-        if (document.activeElement !== field) return;
-        updateKeyboardInset();
-        field.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      }, 350);
     }, true);
 
     document.addEventListener('focusout', () => {
-      window.setTimeout(() => {
-        updateKeyboardInset();
-        if (!isKeyboardField(document.activeElement)) window.scrollTo(0, 0);
-      }, 120);
+      window.setTimeout(updateKeyboardInset, 120);
     }, true);
 
     window.visualViewport?.addEventListener('resize', updateKeyboardInset);

@@ -5,6 +5,7 @@ import {
   generateId,
   matchTagKeywordRules,
   parseTags,
+  resolveTicketPaymentBinding,
   showToast,
   tagsToText,
   parseExpiryText,
@@ -197,6 +198,16 @@ export class AddPage {
             </select>
           </div>
 
+          <div>
+            <label class="block text-sm text-wabi-text-secondary mb-1">兌換網址</label>
+            <input id="redeem-url" class="w-full rounded-lg border border-wabi-border px-3 py-2" value="${escapeHtml(editing?.redeemUrl || '')}" />
+            <select id="redeem-url-preset" class="mt-2 w-full rounded-lg border border-wabi-border px-3 py-2 bg-white">
+              <option value="">套用兌換網址預設</option>
+              ${(this.app.state.settings.redeemUrlPresets || []).map((preset) => `<option value="${preset.id}">${escapeHtml(preset.label)}</option>`).join('')}
+            </select>
+            <p id="bound-payment-hint" class="hidden mt-2 text-xs text-wabi-text-secondary"></p>
+          </div>
+
           ${editing?.completed || editing?.isDeleted ? '' : `
           <div class="rounded-lg border border-wabi-border/70 p-3">
             <label class="inline-flex items-center gap-2 text-sm font-medium text-wabi-primary">
@@ -335,7 +346,27 @@ export class AddPage {
           ? selected.map((tag) => `<span class="inline-flex items-center gap-1 rounded-full border border-wabi-primary/20 bg-wabi-primary/10 px-2.5 py-1 text-xs font-semibold text-wabi-primary">#${escapeHtml(tag)}<button type="button" data-remove-tag="${escapeHtml(tag)}" class="ml-0.5 leading-none text-wabi-primary" aria-label="移除標籤 ${escapeHtml(tag)}">×</button></span>`).join('')
           : '<span class="text-xs text-wabi-text-secondary">尚未選擇標籤</span>';
       }
+      updateBoundPaymentHint();
     };
+
+    // 兌換網址下方提示：自己沒填網址、但目前標籤有綁定行動支付時，顯示實際會開的預設。
+    const boundPaymentHint = root.querySelector('#bound-payment-hint');
+    const redeemUrlInput = root.querySelector('#redeem-url');
+    const updateBoundPaymentHint = () => {
+      if (!boundPaymentHint) return;
+      const ownUrl = (redeemUrlInput?.value || '').trim();
+      const binding = ownUrl
+        ? null
+        : resolveTicketPaymentBinding({ tags: parseTags(tagsInput?.value || '') }, this.app.state.settings);
+      if (!binding) {
+        boundPaymentHint.classList.add('hidden');
+        boundPaymentHint.textContent = '';
+        return;
+      }
+      boundPaymentHint.textContent = `未設定兌換網址 — 將依標籤『${binding.tag}』開啟『${binding.label || '行動支付'}』`;
+      boundPaymentHint.classList.remove('hidden');
+    };
+    redeemUrlInput?.addEventListener('input', updateBoundPaymentHint);
 
     const serialScanHint = root.querySelector('#serial-scan-hint');
     const showSerialScanHint = () => serialScanHint?.classList.remove('hidden');
@@ -395,6 +426,14 @@ export class AddPage {
         if (thumbImagePreview) thumbImagePreview.src = template.image;
         thumbImageWrap?.classList.remove('hidden');
       }
+      if (template.redeemUrlPresetId) {
+        root.querySelector('#redeem-url-preset').value = template.redeemUrlPresetId;
+        const preset = (this.app.state.settings.redeemUrlPresets || []).find((p) => p.id === template.redeemUrlPresetId);
+        if (preset) root.querySelector('#redeem-url').value = preset.url || '';
+      } else {
+        root.querySelector('#redeem-url-preset').value = '';
+      }
+      updateBoundPaymentHint();
       if (showAppliedToast) showToast('已套用範本', 'success');
     };
 
@@ -405,6 +444,8 @@ export class AddPage {
       lastValidExpiry = '';
       root.querySelector('#tags').value = '';
       root.querySelector('#barcode-format').value = '';
+      root.querySelector('#redeem-url').value = '';
+      root.querySelector('#redeem-url-preset').value = '';
       if (root.querySelector('#ticket-pinned')) root.querySelector('#ticket-pinned').checked = false;
       imageData = '';
       originalImage = '';
@@ -523,6 +564,16 @@ export class AddPage {
       syncQuickTagState();
     };
     productNameInput?.addEventListener('input', applyKeywordRuleTags);
+
+    root.querySelector('#redeem-url-preset')?.addEventListener('change', (event) => {
+      const presetId = event.target.value;
+      if (!presetId) return;
+      const preset = (this.app.state.settings.redeemUrlPresets || []).find((p) => p.id === presetId);
+      if (!preset) return;
+      root.querySelector('#redeem-url').value = preset.url || '';
+      updateBoundPaymentHint();
+      showToast(`已套用預設網址：${preset.label}`, 'success');
+    });
 
     root.querySelectorAll('[data-quick-tag]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -775,6 +826,7 @@ export class AddPage {
         tags: parseTags(root.querySelector('#tags').value),
         image: imageData,
         barcodeFormat: root.querySelector('#barcode-format').value || '',
+        redeemUrlPresetId: root.querySelector('#redeem-url-preset').value || '',
       };
 
       this.app.state.templates = [template, ...this.app.state.templates];
@@ -794,8 +846,7 @@ export class AddPage {
       event.preventDefault();
 
       const productName = root.querySelector('#product-name').value.trim();
-      // 兌換網址欄位已移除（支付改走清單）：舊票券的網址保留不動，只是不再使用。
-      const redeemUrl = editing?.redeemUrl || '';
+      const redeemUrl = root.querySelector('#redeem-url').value.trim();
 
       if (!productName) {
         showToast('票券名稱必填', 'error');
