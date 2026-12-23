@@ -229,51 +229,6 @@ export function matchTagKeywordRules(productName, rules) {
   return matched;
 }
 
-// 標籤綁定行動支付：{ tag: 標籤, presetId: 兌換網址預設 id }。
-// 一個標籤最多綁一個預設；正規化時去空白、丟掉空標籤或空預設。
-export function normalizeTagPaymentBindings(bindings) {
-  if (!Array.isArray(bindings)) return [];
-  const seen = new Set();
-  const normalized = [];
-  bindings.forEach((binding) => {
-    const tag = String(binding?.tag || '').trim();
-    const presetId = String(binding?.presetId || '').trim();
-    if (!tag || !presetId) return;
-    const key = tag.toLocaleLowerCase();
-    if (seen.has(key)) return;
-    seen.add(key);
-    normalized.push({ tag, presetId });
-  });
-  return normalized;
-}
-
-// 找出票券命中的標籤支付綁定（照票券標籤順序，第一個有綁定且預設存在的勝出）。
-// 回傳 { tag, presetId, label, url }，沒命中回傳 null。
-export function resolveTicketPaymentBinding(ticket, settings) {
-  const presets = settings?.redeemUrlPresets || [];
-  if (!presets.length) return null;
-  const bindings = normalizeTagPaymentBindings(settings?.tagPaymentBindings);
-  if (!bindings.length) return null;
-  const bindingByTag = new Map(bindings.map((binding) => [binding.tag.toLocaleLowerCase(), binding]));
-  for (const tag of ticket?.tags || []) {
-    const binding = bindingByTag.get(String(tag || '').trim().toLocaleLowerCase());
-    if (!binding) continue;
-    const preset = presets.find((item) => item.id === binding.presetId);
-    const url = String(preset?.url || '').trim();
-    if (!preset || !url) continue;
-    return { tag: binding.tag, presetId: binding.presetId, label: preset.label || '', url };
-  }
-  return null;
-}
-
-// 票券實際要開的行動支付網址：票券自己的兌換網址優先，
-// 沒有才依標籤綁定找預設網址（照票券標籤順序，第一個有綁定的勝出）。
-export function resolveTicketPaymentUrl(ticket, settings) {
-  const ownUrl = String(ticket?.redeemUrl || '').trim();
-  if (ownUrl) return ownUrl;
-  return resolveTicketPaymentBinding(ticket, settings)?.url || '';
-}
-
 export function isValidUrl(url) {
   if (!url) return true;
   try {
