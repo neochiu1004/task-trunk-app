@@ -8,9 +8,8 @@ import {
   showToast,
   tagsToText,
   parseExpiryText,
-  formatExpiryMask,
+  toDateInputValue,
   ticketImageGenerationMode,
-  formatExpiryText,
   findTitleAutoTemplate,
   TITLE_AUTO_TEMPLATE_KEYWORD,
 } from '../utils.js';
@@ -115,7 +114,7 @@ export class AddPage {
     const defaultExpiry = this.getDefaultExpiryAfterMonths(6);
     // 期限預設規則：只有名稱含「85」才預設現在 + 6 個月，否則不預設期限；
     // 編輯既有票券時優先用票券自己的期限。
-    const defaultExpiryInputValue = formatExpiryText(editing?.expiry || ((editing?.productName || '').includes('85') ? defaultExpiry : ''));
+    const defaultExpiryInputValue = toDateInputValue(editing?.expiry || ((editing?.productName || '').includes('85') ? defaultExpiry : ''));
     const quickTags = (this.app.state.settings.quickTags || []).filter(Boolean);
     const selectedQuickTagSet = new Set(editing?.tags || []);
     const selectableTags = [...new Set([...quickTags, ...(editing?.tags || [])])];
@@ -186,7 +185,10 @@ export class AddPage {
             </div>
             <div>
               <label class="block text-sm text-wabi-text-secondary mb-1">到期日</label>
-              <input id="expiry" type="text" inputmode="numeric" autocomplete="off" placeholder="YYYY/MM/DD" class="w-full rounded-lg border border-wabi-border px-3 py-2 bg-white" value="${escapeHtml(defaultExpiryInputValue)}" />
+              <div class="flex gap-2">
+                <input id="expiry" type="date" autocomplete="off" class="flex-1 min-w-0 rounded-lg border border-wabi-border px-3 py-2 bg-white" value="${escapeHtml(defaultExpiryInputValue)}" />
+                <button type="button" id="expiry-clear" class="shrink-0 px-3 py-2 rounded-lg border border-wabi-border bg-white text-sm text-wabi-text-secondary">清除</button>
+              </div>
             </div>
           </div>
 
@@ -254,25 +256,11 @@ export class AddPage {
     const originalImageWrap = root.querySelector('#original-image-preview-wrap');
     const serialInput = root.querySelector('#serial');
     const expiryInput = root.querySelector('#expiry');
-    let lastValidExpiry = expiryInput?.value || '';
-    const commitExpiryInput = () => {
-      if (!expiryInput) return true;
-      const raw = expiryInput.value.trim();
-      if (!raw) { lastValidExpiry = ''; return true; }
-      const parsed = parseExpiryText(raw);
-      if (!parsed) {
-        showToast('到期日格式錯誤，請輸入 YYYY/MM/DD', 'error');
-        expiryInput.value = lastValidExpiry;
-        return false;
-      }
-      expiryInput.value = parsed;
-      lastValidExpiry = parsed;
-      return true;
-    };
-    expiryInput?.addEventListener('blur', commitExpiryInput);
-    expiryInput?.addEventListener('input', () => {
-      const masked = formatExpiryMask(expiryInput.value);
-      if (masked !== expiryInput.value) expiryInput.value = masked;
+    // Native date picker: value is always '' or a valid YYYY-MM-DD, so no
+    // mask/validation needed. The clear button exists because the iOS
+    // picker cannot empty the field on its own.
+    root.querySelector('#expiry-clear')?.addEventListener('click', () => {
+      if (expiryInput) expiryInput.value = '';
     });
     const duplicateWarning = root.querySelector('#serial-duplicate-warning');
     const tagsInput = root.querySelector('#tags');
@@ -384,8 +372,7 @@ export class AddPage {
       root.querySelector('#product-name').value = template.productName || '';
       root.querySelector('#serial').value = template.serial || '';
       // 套用範本不帶入範本原本的期限：名稱含「85」才預設現在 + 6 個月，否則不預設期限。
-      root.querySelector('#expiry').value = (template.productName || '').includes('85') ? formatExpiryText(defaultExpiry) : '';
-      lastValidExpiry = root.querySelector('#expiry').value;
+      root.querySelector('#expiry').value = (template.productName || '').includes('85') ? toDateInputValue(defaultExpiry) : '';
       root.querySelector('#tags').value = tagsToText(template.tags || []);
       root.querySelector('#barcode-format').value = template.barcodeFormat || '';
       updateDuplicateSerialHint();
@@ -402,7 +389,6 @@ export class AddPage {
       root.querySelector('#product-name').value = '';
       root.querySelector('#serial').value = '';
       root.querySelector('#expiry').value = '';
-      lastValidExpiry = '';
       root.querySelector('#tags').value = '';
       root.querySelector('#barcode-format').value = '';
       if (root.querySelector('#ticket-pinned')) root.querySelector('#ticket-pinned').checked = false;
@@ -495,8 +481,7 @@ export class AddPage {
       if (typedName.includes('85')) {
         const expiryInput = root.querySelector('#expiry');
         if (expiryInput) {
-          expiryInput.value = formatExpiryText(defaultExpiry);
-          lastValidExpiry = expiryInput.value;
+          expiryInput.value = toDateInputValue(defaultExpiry);
         }
       }
       const templateSelect = root.querySelector('#template-id');

@@ -125,6 +125,13 @@ export function formatExpiryText(value) {
   return parseExpiryText(value) || '';
 }
 
+// Value form for <input type="date"> (YYYY-MM-DD, '' when empty/invalid).
+// Stored expiry stays YYYY/MM/DD; parseExpiryText accepts both on read.
+export function toDateInputValue(value) {
+  const parsed = parseExpiryText(value);
+  return parsed ? parsed.replace(/\//g, '-') : '';
+}
+
 export function normalizeDateInput(value) {
   if (!value) return '';
   return value.replace(/[.\-]/g, '/');
