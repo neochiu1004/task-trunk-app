@@ -54,8 +54,11 @@ body {
     linear-gradient(180deg, var(--omni-canvas-top) 0%, var(--omni-canvas-bottom) 100%);
   background-attachment: fixed;
   color: var(--wabi-text-primary);
-  position: fixed;
-  inset: 0;
+  /* Do NOT pin body with position:fixed. In the iOS home-screen PWA the
+     fixed subtree renders shifted up by roughly a field height while hit
+     testing stays at the layout position, so fields/checkboxes only respond
+     well below where they are drawn (Safari tab is unaffected). Static body
+     + inner #app-container scroll keeps draw and tap coordinates aligned. */
   min-height: 100dvh;
   height: 100dvh;
 }
