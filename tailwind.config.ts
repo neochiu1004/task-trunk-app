@@ -25,15 +25,21 @@ export default {
         sans: ['Inter', 'Noto Sans TC', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
       },
       colors: {
-        "wabi-bg": "#0A2242",
+        // 星簡風 visual language: Astryx-neutral semantic hierarchy.
+        // body #f5f5f5 / surface #fff / panel #fafafa / soft #ececec,
+        // accent blue only for the primary action and selected state.
+        "wabi-bg": "#F5F5F5",
         "wabi-primary": "#0B5ED7",
         "wabi-expense": "#D92D20",
         "wabi-income": "#0E9F6E",
-        "wabi-accent": "#38A1F2",
-        "wabi-text-primary": "#0A1F33",
-        "wabi-text-secondary": "#5B7186",
+        "wabi-accent": "#0B5ED7",
+        "wabi-text-primary": "#171717",
+        "wabi-text-secondary": "#5F5F5F",
         "wabi-surface": "#FFFFFF",
-        "wabi-border": "#D7E3F0",
+        "wabi-border": "#E3E3E3",
+        // Remap slate/sky utilities used in templates to true neutrals.
+        slate: { 50: "#FAFAFA", 100: "#F5F5F5", 200: "#E5E5E5", 300: "#D4D4D4", 400: "#A3A3A3", 500: "#737373", 600: "#525252", 700: "#404040", 800: "#262626", 900: "#171717" },
+        sky: { 100: "#F0F0F0", 700: "#525252" },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

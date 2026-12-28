@@ -4,31 +4,34 @@
 @tailwind utilities;
 
 :root {
-  /* Blue/white masculine palette: deep steel-navy canvas, white cards, royal-blue primary */
-  --wabi-bg: #0a2242;
+  /* 星簡風 visual language (v1.7.25): Astryx-neutral semantic hierarchy.
+     body / surface / panel / popover layers, neutral text tiers, accent
+     blue reserved for the primary action and selected state. This app is
+     vanilla JS, so it borrows the token language, not Astryx components. */
+  --wabi-bg: #f5f5f5;
   --wabi-surface: #ffffff;
   --wabi-primary: #0b5ed7;
   --wabi-expense: #d92d20;
   --wabi-income: #0e9f6e;
-  --wabi-accent: #38a1f2;
-  --wabi-text-primary: #0a1f33;
-  --wabi-text-secondary: #5b7186;
-  --wabi-border: #d7e3f0;
-  --omni-canvas-top: #0c2b52;
-  --omni-canvas-bottom: #061831;
-  --omni-ink: #0a1f33;
-  --omni-soft: #dbeafe;
-  --omni-panel: #f2f7fc;
-  --omni-on-dark: #0a1f33;
-  --omni-on-dark-dim: #5b7186;
+  --wabi-accent: #0b5ed7;
+  --wabi-text-primary: #171717;
+  --wabi-text-secondary: #5f5f5f;
+  --wabi-border: #e3e3e3;
+  --omni-canvas-top: #f5f5f5;
+  --omni-canvas-bottom: #f5f5f5;
+  --omni-ink: #171717;
+  --omni-soft: #ececec;
+  --omni-panel: #fafafa;
+  --omni-on-dark: #171717;
+  --omni-on-dark-dim: #5f5f5f;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --keyboard-inset-height: 0px;
   --omni-primary: #0b5ed7;
-  --omni-accent: #38a1f2;
+  --omni-accent: #0b5ed7;
   --omni-warning: #b45309;
-  --omni-success: #087f5b;
-  --omni-panel-border: #d7e3f0;
+  --omni-success: #067647;
+  --omni-panel-border: #e3e3e3;
 }
 
 * {
@@ -49,10 +52,7 @@ body {
 body {
   font-family: Inter, 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
   padding-bottom: calc(84px + var(--safe-bottom));
-  background:
-    radial-gradient(circle at 5% 0%, rgba(56, 161, 242, 0.35), transparent 32%),
-    linear-gradient(180deg, var(--omni-canvas-top) 0%, var(--omni-canvas-bottom) 100%);
-  background-attachment: fixed;
+  background: var(--wabi-bg);
   color: var(--wabi-text-primary);
   /* Do NOT pin body with position:fixed. In the iOS home-screen PWA the
      fixed subtree renders shifted up by roughly a field height while hit
@@ -81,11 +81,11 @@ body {
   padding-bottom: var(--safe-bottom);
   border-radius: 0;
   border: none;
-  border-top: 1px solid rgba(199, 216, 235, 0.9);
+  border-top: 1px solid var(--wabi-border);
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 -8px 24px rgba(4, 32, 66, 0.14);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.06);
   transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
@@ -171,11 +171,11 @@ body.keyboard-open #bottom-nav {
     margin-top: -20px;
     width: 46px;
     height: 46px;
-    border-radius: 14px;
-    background: linear-gradient(135deg, #38a1f2, #0b5ed7);
+    border-radius: 12px;
+    background: var(--wabi-primary);
     color: #fff;
     border-color: transparent;
-    box-shadow: 0 8px 18px rgba(11, 94, 215, 0.35);
+    box-shadow: 0 4px 12px rgba(11, 94, 215, 0.28);
   }
 }
 
@@ -225,29 +225,22 @@ body.keyboard-open #bottom-nav {
   --ticket-swipe-offset: 0px;
   transform: translate3d(var(--ticket-swipe-offset), 0, 0);
   border-radius: 14px !important;
-  /* v1.6.2 true transparency: no backdrop-filter at all. The card face is
-     just a translucent background color (inline rgba from cardOpacity),
-     so the steel-navy canvas / glow behind shows through directly
-     instead of being blurred into frosted glass. The border + light
-     shadow define the card edge. */
-  box-shadow: 0 10px 24px rgba(4, 32, 66, 0.15), 0 1px 4px rgba(4, 32, 66, 0.05);
+  /* Card face is a translucent background color (inline rgba from
+     cardOpacity); the border defines the edge, shadow stays low. */
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
 /* Secondary text sits on a translucent face now; deepen it a step so it
    stays readable over the dark canvas bleeding through. */
 .ticket-card .text-wabi-text-secondary {
-  color: #47617a;
+  color: var(--wabi-text-secondary);
 }
 
-/* v1.6.1: empty states are plain text on the canvas — no opaque panel
-   blocking the background. Light text + soft shadow stays readable on
-   the navy gradient and on user background images. */
 .ticket-empty-state {
   padding: 2.75rem 1rem;
   text-align: center;
-  color: rgba(219, 234, 254, 0.88);
-  text-shadow: 0 1px 10px rgba(3, 18, 38, 0.55);
+  color: var(--wabi-text-secondary);
 }
 
 .ticket-empty-state-icon {
@@ -258,7 +251,7 @@ body.keyboard-open #bottom-nav {
 
 .ticket-empty-state-title {
   font-weight: 600;
-  color: #ffffff;
+  color: var(--wabi-text-primary);
 }
 
 .ticket-empty-state-text {
@@ -267,11 +260,9 @@ body.keyboard-open #bottom-nav {
 }
 
 .ticket-empty-state-action {
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--wabi-border);
+  background: var(--wabi-surface);
+  color: var(--wabi-text-primary);
 }
 
 /* iOS Safari zooms focused controls smaller than 16px, which is especially
@@ -282,29 +273,29 @@ body.keyboard-open #bottom-nav {
 
 .ticket-card:hover {
   transform: translate3d(var(--ticket-swipe-offset), -1px, 0);
-  box-shadow: 0 12px 24px -16px rgba(4, 32, 66, 0.48);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
 .ticket-card[tabindex]:focus-visible {
   outline: 2px solid rgba(11, 94, 215, 0.45);
   outline-offset: 2px;
-  box-shadow: 0 0 0 3px rgba(11, 94, 215, 0.12), 0 14px 26px -20px rgba(4, 32, 66, 0.5);
+  box-shadow: 0 0 0 3px rgba(11, 94, 215, 0.12), 0 14px 26px -20px rgba(0, 0, 0, 0.5);
 }
 
 .ticket-card--selected {
   border-color: rgba(11, 94, 215, 0.5);
-  box-shadow: 0 0 0 1px rgba(11, 94, 215, 0.08), 0 14px 26px -20px rgba(4, 32, 66, 0.5);
+  box-shadow: 0 0 0 1px rgba(11, 94, 215, 0.08), 0 14px 26px -20px rgba(0, 0, 0, 0.5);
 }
 
 .ticket-card--has-original {
-  box-shadow: inset 0 0 0 1.5px rgba(3, 105, 161, 0.42), 0 10px 22px -18px rgba(12, 74, 110, 0.45);
+  box-shadow: inset 0 0 0 1.5px rgba(23, 23, 23, 0.18), 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 .ticket-card--has-original.ticket-card--selected {
   box-shadow:
-    inset 0 0 0 1.6px rgba(3, 105, 161, 0.52),
+    inset 0 0 0 1.6px rgba(23, 23, 23, 0.22),
     0 0 0 1px rgba(11, 94, 215, 0.12),
-    0 14px 26px -20px rgba(4, 32, 66, 0.5);
+    0 14px 26px -20px rgba(0, 0, 0, 0.5);
 }
 
 .ticket-card--duplicate {
@@ -378,11 +369,11 @@ body.keyboard-open #bottom-nav {
 }
 
 .ticket-card--swiping {
-  box-shadow: 0 18px 30px -24px rgba(4, 32, 66, 0.5);
+  box-shadow: 0 18px 30px -24px rgba(0, 0, 0, 0.5);
 }
 
 .ticket-card--swipe-ready {
-  box-shadow: 0 20px 32px -22px rgba(4, 32, 66, 0.6);
+  box-shadow: 0 20px 32px -22px rgba(0, 0, 0, 0.6);
 }
 
 .ticket-card--swipe-left::after,
@@ -409,9 +400,9 @@ body.keyboard-open #bottom-nav {
   top: calc(var(--safe-top) + 12px);
   z-index: 30;
   background: rgba(255, 255, 255, 0.96);
-  border: 1px solid #d7e3f0;
+  border: 1px solid var(--wabi-border);
   border-radius: 16px;
-  box-shadow: 0 12px 28px rgba(4, 32, 66, 0.16);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   margin-top: 12px;
@@ -437,9 +428,9 @@ body.keyboard-open #bottom-nav {
 .app-summary-card {
   min-width: 0;
   padding: 9px 10px;
-  border: 1px solid rgba(199, 216, 235, 0.9);
+  border: 1px solid var(--wabi-border);
   border-radius: 12px;
-  background: linear-gradient(145deg, rgba(242, 247, 252, 0.96), rgba(255, 255, 255, 0.98));
+  background: var(--omni-panel);
 }
 
 .app-summary-card__label {
@@ -467,7 +458,7 @@ body.keyboard-open #bottom-nav {
 }
 
 .app-summary-card--success .app-summary-card__value {
-  color: #087f5b;
+  color: #067647;
 }
 
 .app-icon-button {
@@ -475,31 +466,28 @@ body.keyboard-open #bottom-nav {
   width: 2.35rem;
   border-radius: 10px;
   border: 1px solid var(--wabi-border);
-  background: #f2f7fc;
-  color: var(--wabi-primary);
+  background: var(--omni-panel);
+  color: var(--wabi-text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 0.82rem;
-  box-shadow: 0 4px 10px rgba(4, 32, 66, 0.08);
 }
 
-/* OmniPass-inspired app surfaces: white panels over a stable steel-blue canvas. */
 .omni-page-head {
   padding: 14px 16px;
   border: 1px solid var(--omni-panel-border);
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 12px 28px rgba(4, 32, 66, 0.16);
+  border-radius: 16px;
+  background: var(--wabi-surface);
 }
 
 #settings-form,
 [data-settings-panel],
 .page > form {
   border-color: var(--omni-panel-border) !important;
-  border-radius: 18px !important;
-  background: rgba(255, 255, 255, 0.97) !important;
-  box-shadow: 0 10px 26px rgba(4, 32, 66, 0.12);
+  border-radius: 16px !important;
+  background: var(--wabi-surface) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 #app-container .page input:not([type='checkbox']):not([type='range']),
@@ -507,7 +495,7 @@ body.keyboard-open #bottom-nav {
 #app-container .page textarea {
   min-height: 42px;
   border-color: var(--omni-panel-border);
-  border-radius: 12px;
+  border-radius: 10px;
   background: #fff;
   color: var(--omni-ink);
   font-size: 16px;
@@ -517,29 +505,28 @@ body.keyboard-open #bottom-nav {
 #app-container .page select:focus,
 #app-container .page textarea:focus {
   border-color: var(--omni-accent);
-  outline: 3px solid rgba(56, 161, 242, 0.18);
+  outline: 3px solid rgba(11, 94, 215, 0.16);
   outline-offset: 0;
 }
 
 #app-container .page button:not(.app-icon-button):not(.app-add-button) {
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .app-add-button {
-  background: linear-gradient(135deg, var(--omni-accent), var(--omni-primary));
-  border: 1px solid var(--omni-primary);
-  border-radius: 14px;
-  box-shadow: 0 8px 18px rgba(11, 94, 215, 0.28);
+  background: var(--wabi-primary);
+  border: 1px solid var(--wabi-primary);
+  border-radius: 10px;
   color: #fff;
 }
 
 .ticket-card {
-  border-color: rgba(215, 227, 240, 0.92) !important;
-  border-radius: 16px !important;
+  border-color: var(--wabi-border) !important;
+  border-radius: 14px !important;
 }
 
 .ticket-card-title {
-  color: var(--omni-primary) !important;
+  color: var(--wabi-text-primary) !important;
 }
 
 .ticket-card--grid-2 .ticket-card-title,
@@ -589,14 +576,13 @@ body.keyboard-open #bottom-nav {
 .app-search-input,
 .app-sort-select {
   min-height: 2.75rem;
-  border-radius: 12px;
-  border: 2px solid #d7e3f0;
-  background: #ffffff;
+  border-radius: 10px;
+  border: 1px solid var(--wabi-border);
+  background: var(--wabi-surface);
   color: var(--wabi-text-primary);
   font-size: 16px;
   font-weight: 650;
   outline: none;
-  box-shadow: 0 8px 18px -16px rgba(4, 32, 66, 0.35);
 }
 
 .app-sort-select {
@@ -636,11 +622,10 @@ body.keyboard-open #bottom-nav {
   height: 2.35rem;
   padding: 0 0.8rem;
   border-radius: 10px;
-  background: linear-gradient(135deg, #38a1f2, #0b5ed7);
+  background: var(--wabi-primary);
   color: #ffffff;
   font-size: 0.82rem;
   font-weight: 700;
-  box-shadow: 0 4px 10px rgba(11, 94, 215, 0.3);
 }
 
 .app-chip-row {
@@ -673,7 +658,7 @@ body.keyboard-open #bottom-nav {
   border-radius: 10px;
   padding: 0.35rem 0.7rem;
   background: #ffffff;
-  border: 1px solid #c3d5e8;
+  border: 1px solid var(--wabi-border);
   color: var(--wabi-text-secondary);
   font-size: 0.72rem;
   font-weight: 800;
@@ -681,8 +666,8 @@ body.keyboard-open #bottom-nav {
 
 .app-filter-chip--active {
   background: var(--omni-soft);
-  color: var(--wabi-primary);
-  border-color: var(--wabi-accent);
+  color: var(--wabi-text-primary);
+  border-color: #d4d4d4;
 }
 
 .app-filter-chip--warning {
@@ -701,10 +686,10 @@ body.keyboard-open #bottom-nav {
   width: 72px;
   height: 72px;
   flex: 0 0 72px;
-  border-radius: 18px;
+  border-radius: 12px;
   overflow: hidden;
-  background: linear-gradient(135deg, #38a1f2, #0b5ed7);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.42);
+  background: #ececec;
+  box-shadow: inset 0 0 0 1px var(--wabi-border);
 }
 
 .app-card-thumb img {
@@ -797,12 +782,12 @@ body.keyboard-open #bottom-nav {
 }
 
 .ticket-grid--ultra .ticket-card.ticket-card--ultra .ticket-card-expiry--normal {
-  color: #1d7ed8;
+  color: var(--wabi-text-secondary);
 }
 
 .ticket-grid--ultra .ticket-card.ticket-card--ultra .ticket-card-expiry--normal-pill {
-  background: rgba(59, 130, 246, 0.09);
-  border-color: rgba(59, 130, 246, 0.26);
+  background: #f0f0f0;
+  border-color: var(--wabi-border);
 }
 
 .ticket-grid--ultra .ticket-card.ticket-card--ultra .ticket-card-original-pill {
@@ -822,16 +807,16 @@ body.keyboard-open #bottom-nav {
   display: inline-flex;
   align-items: center;
   border-radius: 999px;
-  background: rgba(56, 161, 242, 0.1);
-  border-color: rgba(56, 161, 242, 0.3);
-  color: #0a1f33;
+  background: var(--omni-soft);
+  border-color: #d4d4d4;
+  color: var(--wabi-text-primary);
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
 .ticket-tag--active:hover {
-  background: rgba(11, 94, 215, 0.15);
-  border-color: rgba(11, 94, 215, 0.34);
-  color: #0a1f33;
+  background: #e2e2e2;
+  border-color: #c9c9c9;
+  color: var(--wabi-text-primary);
 }
 
 .ticket-card-expiry-highlight {
@@ -857,9 +842,9 @@ body.keyboard-open #bottom-nav {
 }
 
 .ticket-card-expiry-highlight--normal {
-  background: rgba(56, 170, 255, 0.12);
-  border-color: rgba(56, 170, 255, 0.35);
-  color: #1d7ed8;
+  background: #f0f0f0;
+  border-color: var(--wabi-border);
+  color: var(--wabi-text-secondary);
 }
 
 .ticket-card-expiry-highlight--soon,
@@ -951,8 +936,8 @@ body.keyboard-open #bottom-nav {
   object-fit: cover;
   object-position: center;
   border-radius: 0.9rem;
-  border: 1px solid rgba(216, 210, 198, 0.9);
-  box-shadow: 0 10px 20px -16px rgba(4, 32, 66, 0.45), 0 4px 10px rgba(4, 32, 66, 0.12);
+  border: 1px solid var(--wabi-border);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
   background: rgba(255, 255, 255, 0.88);
 }
 
@@ -1033,8 +1018,8 @@ body.keyboard-open #bottom-nav {
   }
 
   .batch-toolbar--elevated {
-    box-shadow: 0 10px 24px -18px rgba(4, 32, 66, 0.55);
-    border-color: #cdd5e4;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    border-color: var(--wabi-border);
     background-color: rgba(255, 255, 255, 0.92);
   }
 }
@@ -1051,7 +1036,7 @@ body.keyboard-open #bottom-nav {
     right: 10px;
     top: -8px;
     height: 1px;
-    background: linear-gradient(90deg, transparent 0%, rgba(104, 114, 140, 0.45) 16%, rgba(104, 114, 140, 0.45) 84%, transparent 100%);
+    background: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.12) 16%, rgba(0, 0, 0, 0.12) 84%, transparent 100%);
   }
 }
 
@@ -1096,75 +1081,72 @@ body.keyboard-open #bottom-nav {
   }
 }
 
-/* ===== OmniPass theme overrides (2026 redesign) ===== */
-/* Primary actions: indigo gradient like OmniPass .btn */
+/* Primary actions: flat accent, no gradient or glow */
 button.bg-wabi-primary,
 a.bg-wabi-primary {
-  background-image: linear-gradient(135deg, #38a1f2, #0b5ed7);
-  box-shadow: 0 5px 12px rgba(11, 94, 215, 0.22);
+  background-image: none;
+  background-color: var(--wabi-primary);
 }
 
 #toast {
-  background: linear-gradient(135deg, #38a1f2, #0b5ed7);
-  border-radius: 14px;
-  box-shadow: 0 10px 28px rgba(28, 46, 112, 0.35);
+  background: #171717;
+  color: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
 
-/* OmniPass input focus: indigo border */
 input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):focus,
 select:focus,
 textarea:focus {
-  border-color: #38a1f2 !important;
+  border-color: var(--wabi-primary) !important;
   outline: none;
-  box-shadow: 0 0 0 3px rgba(56, 161, 242, 0.16);
+  box-shadow: 0 0 0 3px rgba(11, 94, 215, 0.16);
 }
 
-/* Page titles that sit directly on the dark canvas (add/edit page) */
 .omni-page-head h1 {
-  color: #ffffff;
+  color: var(--wabi-text-primary);
   letter-spacing: -0.02em;
 }
 .omni-page-head p {
   color: var(--omni-on-dark-dim);
 }
 
-/* Desktop sidebar: deep steel-navy panel, white active pill */
+/* Desktop sidebar: white surface layer, soft-gray active pill */
 @media (min-width: 768px) {
   #bottom-nav {
-    background: linear-gradient(180deg, #ffa53d 0%, #0b5ed7 100%);
-    border-right: 1px solid rgba(140, 180, 225, 0.25);
-    box-shadow: 8px 0 24px rgba(2, 16, 36, 0.45);
+    background: var(--wabi-surface);
+    border-right: 1px solid var(--wabi-border);
+    box-shadow: none;
   }
 
   #bottom-nav .nav-item {
-    color: rgba(255, 255, 255, 0.88);
-    border-radius: 13px;
+    color: var(--wabi-text-secondary);
+    border-radius: 10px;
     margin: 0 12px;
     width: auto;
   }
 
   #bottom-nav .nav-item:hover {
-    background: rgba(255, 255, 255, 0.14);
+    background: #f5f5f5;
   }
 
   #bottom-nav .nav-item.active {
-    background: #ffffff;
-    color: var(--wabi-primary);
+    background: var(--omni-soft);
+    color: var(--wabi-text-primary);
   }
 
   #bottom-nav h1 {
-    color: #ffffff !important;
+    color: var(--wabi-text-primary) !important;
   }
 
   #bottom-nav .cursor-default {
-    color: rgba(255, 255, 255, 0.8);
+    color: var(--wabi-text-secondary);
   }
 
   #bottom-nav .add-nav-pill {
-    background: #ffffff;
-    color: var(--wabi-primary);
+    background: var(--wabi-primary);
+    color: #ffffff;
     border-color: transparent;
-    box-shadow: 0 5px 12px rgba(2, 16, 36, 0.35);
   }
 }
 
@@ -1186,7 +1168,7 @@ textarea:focus {
 
 /* Minimal product surface: content first, decoration second. */
 body {
-  background: #f7f8fa;
+  background: var(--wabi-bg);
 }
 
 #bottom-nav {
@@ -1200,7 +1182,7 @@ body {
   top: var(--safe-top);
   margin-top: 0;
   border: 0;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--wabi-border);
   border-radius: 0;
   box-shadow: none;
   backdrop-filter: none;
@@ -1209,7 +1191,7 @@ body {
 
 .omni-page-head {
   border: 0;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--wabi-border);
   border-radius: 0;
   background: transparent;
   box-shadow: none;

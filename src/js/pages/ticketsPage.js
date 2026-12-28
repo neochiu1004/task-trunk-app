@@ -1275,7 +1275,7 @@ export class TicketsPage {
     const cardHeight = clamp(options.cardHeight, 0, 360, 0);
     const thumbnailScale = clamp(options.thumbnailScale, 10, 100, 100);
     const cardBgColor = options.cardBgColor || '#ffffff';
-    const cardBorderColor = options.cardBorderColor || '#d7e3f0';
+    const cardBorderColor = options.cardBorderColor || '#e3e3e3';
     const duplicateSerials = getDuplicateSerialSet(this.app.state.tasks);
     const hasPayments = (this.app.state.settings.redeemUrlPresets || [])
       .some((preset) => String(preset?.url || '').trim());
@@ -2037,7 +2037,7 @@ export class TicketsPage {
     const cardOpacity = clamp(viewConfig.cardOpacity, 0, 1, GLASS_CARD_OPACITY);
     const cardHeight = clamp(viewConfig.cardHeight, 0, 360, 0);
     const cardBgColor = viewConfig.cardBgColor || '#ffffff';
-    const cardBorderColor = viewConfig.cardBorderColor || '#d7e3f0';
+    const cardBorderColor = viewConfig.cardBorderColor || '#e3e3e3';
     const ultraCompactCard = viewConfig.ultraCompactCard === true;
     const compactGrid = gridColumns > 1;
     const thumbnailScale = Number.isFinite(Number(viewConfig.thumbnailScale))
