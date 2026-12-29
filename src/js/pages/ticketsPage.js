@@ -8,7 +8,7 @@ import {
   getBackgroundLayerStyle,
   GLASS_CARD_OPACITY,
 } from '../utils.js';
-import { animateNumber, captureCardRects, flipCards, sortByCustomOrder, copyWithFeedback, isFavoriteCollapsed, prefersReducedMotion } from '../animations.js';
+import { animateNumber, captureCardRects, flipCards, sortByCustomOrder, copyWithFeedback, isFavorite, parseCollapsedIds, toggleCollapsedId, prefersReducedMotion } from '../animations.js';
 const APP_VERSION = __APP_VERSION__;
 // bwip-js／qrious 體積大，只在核銷模式真的要畫條碼／QR 時才動態載入（各自拆成獨立 chunk、由 SW 快取），
 // 不要綁進 ticketsPage 主 chunk 拖慢首屏。
@@ -28,6 +28,7 @@ const DUPLICATE_FILTER_TAG = '__duplicate_serial__';
 const COMPLETED_FILTER_TAG = '__completed__';
 const NO_SERIAL_FILTER_TAG = '__no_serial__';
 const SWIPE_HINT_STORAGE_KEY = 'wallet_swipe_hint_seen_v1';
+const COLLAPSED_CARDS_STORAGE_KEY = 'wallet_collapsed_cards_v1';
 let swipeHintShownInSession = false;
 
 function parseExpiryToTime(expiry) {
@@ -148,6 +149,17 @@ export class TicketsPage {
     this.continueBatchHint = false;
     this.continueBatchHintTimer = null;
     this.searchIsComposing = false;
+    this.collapsedIds = this.loadCollapsedIds();
+  }
+
+  loadCollapsedIds() {
+    try { return parseCollapsedIds(window.localStorage?.getItem(COLLAPSED_CARDS_STORAGE_KEY)); }
+    catch { return new Set(); }
+  }
+
+  saveCollapsedIds() {
+    try { window.localStorage?.setItem(COLLAPSED_CARDS_STORAGE_KEY, JSON.stringify([...this.collapsedIds])); }
+    catch { /* ignore storage errors */ }
   }
 
   isTouchGestureAvailable() {
@@ -1363,23 +1375,13 @@ export class TicketsPage {
       const duplicateCardClass = isActiveDuplicate ? 'ticket-card--duplicate' : '';
       const redeemedCardClass = ticket.completed && !ticket.isDeleted ? 'ticket-card--redeemed' : '';
       const redeemedStampOverlay = ticket.completed && !ticket.isDeleted ? '<div class="ticket-card-redeemed-stamp" aria-hidden="true">已核銷</div>' : '';
-      // 最愛收合卡（v1.7.33）：pinned 推導，文字收起、中央大愛心＋小標題/到期；
-      // 再按愛心展開。選取框與拖拽把手保留，滑動手勢照舊。
-      if (isFavoriteCollapsed(ticket) && this.view === 'active') {
-        const favStyle = `style="background-color: ${hexToRgba(cardBgColor, cardOpacity)}; border-color: ${hexToRgba(cardBorderColor, 0.55)};${isCardFullyTransparent ? ' box-shadow: none;' : ''}"`;
-        const favExpiry = expiryCountdown || ticket.expiry || '無期限';
-        return `
-          <article class="ticket-card ticket-card--favorite ticket-card--grid-${gridColumns} ${originalFrameClass} ${duplicateCardClass} ${selectedVisual ? 'ticket-card--selected' : ''} rounded-2xl border px-3 py-3 shadow-sm" data-ticket-id="${ticket.id}" ${selectionA11yAttrs} data-swipe-enabled="1" data-swipe-left-label="核銷" data-swipe-right-label="回收" ${favStyle}>
-            ${this.app.state.ui.selectionMode ? `<input type="checkbox" data-select="${ticket.id}" ${selected ? 'checked' : ''} class="absolute left-2 top-2 z-10 h-4 w-4">` : ''}
-            ${dragHandleHtml ? `<span class="absolute right-1 top-1 z-10">${dragHandleHtml}</span>` : ''}
-            <div class="ticket-favorite-center">
-              <button type="button" data-action="toggle-pin" class="ticket-favorite-heart" title="取消最愛" aria-label="取消最愛，展開票券" aria-pressed="true"><i class="fa-solid fa-heart"></i></button>
-              <p class="ticket-favorite-title">${escapeHtml(ticket.productName || '未命名票券')}</p>
-              <p class="ticket-favorite-expiry${expiryState === 'expired' || expiryState === 'today' ? ' ticket-favorite-expiry--urgent' : ''}">${escapeHtml(favExpiry)}</p>
-            </div>
-          </article>
-        `;
-      }
+      const fav = isFavorite(ticket);
+      const favoriteBtnHtml = !ticket.completed && !ticket.isDeleted
+        ? `<button type="button" data-action="toggle-pin" class="ticket-favorite-btn${fav ? ' ticket-favorite-btn--active' : ''} text-sm shrink-0" title="${fav ? '取消最愛' : '設為最愛'}" aria-label="${fav ? '取消最愛' : '設為最愛'}" aria-pressed="${fav}"><i class="${fav ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button>`
+        : '';
+      const isCollapsed = this.collapsedIds.has(ticket.id);
+      const collapseBtnHtml = `<button type="button" data-action="toggle-collapse" class="ticket-collapse-btn shrink-0" title="${isCollapsed ? '展開卡片' : '收合卡片'}" aria-label="${isCollapsed ? '展開卡片' : '收合卡片'}" aria-expanded="${!isCollapsed}"><i class="fa-solid fa-chevron-down"></i></button>`;
+      const collapsedClass = isCollapsed ? ' ticket-card--collapsed' : '';
       if (ultraCompactCard) {
         const compactPaddingClass = compactGrid ? 'px-2.5 py-1.5' : 'px-3 py-2';
         const cardStyle = `style="background-color: ${hexToRgba(cardBgColor, cardOpacity)}; border-color: ${hexToRgba(cardBorderColor, 0.55)};${isCardFullyTransparent ? ' box-shadow: none;' : ''}${cardHeight > 0 ? ` min-height: ${cardHeight}px;` : ''}"`;
@@ -1419,20 +1421,21 @@ export class TicketsPage {
           ? `data-swipe-enabled="1" data-swipe-left-label="${swipeConfig.left}" data-swipe-right-label="${swipeConfig.right}"`
           : '';
         return `
-          <article class="ticket-card ticket-card--ultra ${originalFrameClass} ${duplicateCardClass} ${redeemedCardClass} ${compactExpiryCardClass} ${selectedVisual ? 'ticket-card--selected' : ''} rounded-2xl border ${compactPaddingClass} shadow-sm" data-ticket-id="${ticket.id}" ${selectionA11yAttrs} ${swipeAttrs} ${cardStyle}>
+          <article class="ticket-card ticket-card--ultra${collapsedClass} ${originalFrameClass} ${duplicateCardClass} ${redeemedCardClass} ${compactExpiryCardClass} ${selectedVisual ? 'ticket-card--selected' : ''} rounded-2xl border ${compactPaddingClass} shadow-sm" data-ticket-id="${ticket.id}" ${selectionA11yAttrs} ${swipeAttrs} ${cardStyle}>
             ${redeemedStampOverlay}
             <div class="flex items-start justify-between gap-1.5">
               <div class="flex items-start gap-2 min-w-0">
                 ${this.app.state.ui.selectionMode ? `<input type="checkbox" data-select="${ticket.id}" ${selected ? 'checked' : ''} class="mt-0.5 h-3.5 w-3.5">` : ''}
                 <div class="min-w-0">
-                  <h3 class="ticket-card-title font-semibold text-wabi-primary text-[13px] leading-tight truncate">${escapeHtml(ticket.productName || '未命名票券')}</h3>
+                  <h3 data-action="toggle-collapse" title="收合/展開" class="ticket-card-title ticket-card-title--toggle font-semibold text-wabi-primary text-[13px] leading-tight truncate">${escapeHtml(ticket.productName || '未命名票券')}</h3>
                   <p class="ticket-card-expiry ${compactExpiryClass} text-[11px] text-wabi-text-secondary mt-1">${compactExpiryPrefix}${compactExpiryDisplay}</p>
                   ${serialHtml}
                 </div>
               </div>
               <div class="flex items-center gap-1">
                 ${dragHandleHtml}
-                ${!ticket.completed && !ticket.isDeleted ? '<button type="button" data-action="toggle-pin" class="ticket-favorite-btn text-sm shrink-0 text-slate-300" title="設為最愛" aria-label="設為最愛" aria-pressed="false"><i class="fa-regular fa-heart"></i></button>' : ''}
+                ${favoriteBtnHtml}
+                ${collapseBtnHtml}
                 ${hasOriginalImage ? '<span class="ticket-card-original-pill text-[10px] rounded-full px-1.5 py-0.5 bg-sky-100 text-sky-700 whitespace-nowrap"><i class="fa-regular fa-image mr-1"></i>原圖</span>' : ''}
               </div>
             </div>
@@ -1452,7 +1455,7 @@ export class TicketsPage {
           `;
       const metaRow = (tagBadges || statusBadge)
         ? `
-          <div class="flex items-center justify-between gap-2 mt-1.5">
+          <div class="ticket-card-meta flex items-center justify-between gap-2 mt-1.5">
             <div class="flex gap-1.5 flex-wrap">
               ${tagBadges}
             </div>
@@ -1461,7 +1464,7 @@ export class TicketsPage {
         `
         : '';
       const compactMetaRow = statusBadge
-        ? `<div class="ticket-card-compact-status mt-1">${statusBadge}</div>`
+        ? `<div class="ticket-card-meta ticket-card-compact-status mt-1">${statusBadge}</div>`
         : '';
 
       const primaryAction = ticket.isDeleted
@@ -1540,7 +1543,7 @@ export class TicketsPage {
       const displayedMetaRow = compactGrid ? compactMetaRow : metaRow;
 
       return `
-          <article class="ticket-card ticket-card--grid-${gridColumns} ${originalFrameClass} ${duplicateCardClass} ${redeemedCardClass} ${selectedVisual ? 'ticket-card--selected' : ''} rounded-2xl border ${cardPaddingClass} shadow-sm" data-ticket-id="${ticket.id}" ${selectionA11yAttrs} ${swipeAttrs} ${cardStyle}>
+          <article class="ticket-card ticket-card--grid-${gridColumns}${collapsedClass} ${originalFrameClass} ${duplicateCardClass} ${redeemedCardClass} ${selectedVisual ? 'ticket-card--selected' : ''} rounded-2xl border ${cardPaddingClass} shadow-sm" data-ticket-id="${ticket.id}" ${selectionA11yAttrs} ${swipeAttrs} ${cardStyle}>
           ${redeemedStampOverlay}
           <div class="flex items-start gap-3 ${headerMarginClass}">
             ${hasActiveThumbnail
@@ -1551,14 +1554,13 @@ export class TicketsPage {
               <div class="min-w-0 flex-1">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0 flex-1">
-                    <h3 class="font-semibold text-wabi-primary text-[15px] leading-snug truncate">${escapeHtml(ticket.productName || '未命名票券')}</h3>
+                    <h3 data-action="toggle-collapse" title="收合/展開" class="ticket-card-title--toggle font-semibold text-wabi-primary text-[15px] leading-snug truncate">${escapeHtml(ticket.productName || '未命名票券')}</h3>
                     <p class="${standardExpiryClass}">${standardExpiryPrefix}${standardExpiryDisplay}</p>
                     ${serialHtml}
                   </div>
                   ${dragHandleHtml}
-                  ${!ticket.completed && !ticket.isDeleted ? `<button type="button" data-action="toggle-pin" class="ticket-favorite-btn text-sm shrink-0 text-slate-300" title="設為最愛" aria-label="設為最愛" aria-pressed="false">
-                    <i class="fa-regular fa-heart"></i>
-                  </button>` : ''}
+                  ${favoriteBtnHtml}
+                  ${collapseBtnHtml}
                 </div>
               </div>
             </div>
@@ -2079,12 +2081,11 @@ export class TicketsPage {
             }
             return;
           }
-          // Animate UI 回彈＋Motion 讓位：先記卡片群與愛心位置，render 後
-          // 相鄰卡 FLIP 讓位，愛心由舊位滑到新位（中央放大／回原位縮小）。
+          // 愛心只是替代圖釘（05 回彈）：按下時愛心圖標滑到卡片正中央
+          // 放大、結束回原位，卡片文字不收起；排序改變時相鄰卡 FLIP 讓位。
           const grid = article.parentElement;
           const beforeRects = captureCardRects(grid);
-          const beforeCardRect = article.getBoundingClientRect();
-          const beforeHeartRect = btn.getBoundingClientRect();
+          const becomingFavorite = !ticket.pinned;
           ticket.pinned = !ticket.pinned;
           await this.app.persistTasks();
           await this.render();
@@ -2094,20 +2095,50 @@ export class TicketsPage {
             .find((el) => el.dataset.ticketId === ticketId);
           const newHeart = newCard?.querySelector('[data-action="toggle-pin"]');
           if (newCard && newHeart && !prefersReducedMotion()) {
-            const afterCardRect = newCard.getBoundingClientRect();
-            const afterHeartRect = newHeart.getBoundingClientRect();
-            const dx = (beforeHeartRect.left + beforeHeartRect.width / 2 - beforeCardRect.left)
-              - (afterHeartRect.left + afterHeartRect.width / 2 - afterCardRect.left);
-            const dy = (beforeHeartRect.top + beforeHeartRect.height / 2 - beforeCardRect.top)
-              - (afterHeartRect.top + afterHeartRect.height / 2 - afterCardRect.top);
-            const scale = Math.max(0.2, Math.min(3, beforeHeartRect.width / Math.max(1, afterHeartRect.width)));
-            newHeart.animate(
-              [{ transform: `translate(${dx}px, ${dy}px) scale(${scale})` }, { transform: 'translate(0, 0) scale(1)' }],
-              { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' },
-            );
-            newCard.querySelector('.ticket-favorite-center')?.animate(
-              [{ opacity: 0.35 }, { opacity: 1 }],
-              { duration: 300, easing: 'ease-out' },
+            const cardRect = newCard.getBoundingClientRect();
+            const heartRect = newHeart.getBoundingClientRect();
+            const dx = (cardRect.left + cardRect.width / 2) - (heartRect.left + heartRect.width / 2);
+            const dy = (cardRect.top + cardRect.height / 2) - (heartRect.top + heartRect.height / 2);
+            newHeart.style.position = 'relative';
+            newHeart.style.zIndex = '20';
+            const anim = becomingFavorite
+              ? newHeart.animate(
+                [
+                  { transform: 'translate(0, 0) scale(1)' },
+                  { transform: `translate(${dx}px, ${dy}px) scale(2.8)`, offset: 0.45 },
+                  { transform: `translate(${dx}px, ${dy}px) scale(2.8)`, offset: 0.65 },
+                  { transform: 'translate(0, 0) scale(1)' },
+                ],
+                { duration: 680, easing: 'cubic-bezier(.34,1.56,.64,1)' },
+              )
+              : newHeart.animate(
+                [{ transform: 'scale(1.5)' }, { transform: 'scale(0.85)', offset: 0.5 }, { transform: 'scale(1)' }],
+                { duration: 360, easing: 'cubic-bezier(.34,1.56,.64,1)' },
+              );
+            anim.finished.catch(() => {}).finally(() => {
+              newHeart.style.position = '';
+              newHeart.style.zIndex = '';
+            });
+          }
+          return;
+        }
+
+        if (action === 'toggle-collapse') {
+          // UI 01 卡片收合（獨立於最愛）：只留標題列，相鄰卡 FLIP 讓位。
+          const grid = article.parentElement;
+          const beforeRects = captureCardRects(grid);
+          const expanding = this.collapsedIds.has(ticketId);
+          this.collapsedIds = toggleCollapsedId(this.collapsedIds, ticketId);
+          this.saveCollapsedIds();
+          await this.render();
+          const newGrid = root.querySelector('#tickets-grid');
+          flipCards(newGrid, beforeRects, { duration: 360 });
+          if (expanding && !prefersReducedMotion()) {
+            const newCard = [...(newGrid?.querySelectorAll('[data-ticket-id]') || [])]
+              .find((el) => el.dataset.ticketId === ticketId);
+            newCard?.animate(
+              [{ opacity: 0.55, transform: 'scale(.985)' }, { opacity: 1, transform: 'scale(1)' }],
+              { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)' },
             );
           }
           return;
@@ -2788,7 +2819,7 @@ export class TicketsPage {
           unpin: '已取消批次最愛',
         };
         showToast(actionMessages[action] || '批次操作完成', 'success');
-        // 批次最愛/取消最愛同步收合/展開，卡片 FLIP 讓位。
+        // 批次最愛/取消最愛只改圖標與排序，卡片 FLIP 讓位。
         if (action === 'pin' || action === 'unpin') this.renderWithFlip();
         else this.render();
       });

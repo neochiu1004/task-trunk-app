@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reorderIds, sortByCustomOrder, isFavoriteCollapsed } from '../src/js/animations.js';
+import { reorderIds, sortByCustomOrder, isFavorite, parseCollapsedIds, toggleCollapsedId } from '../src/js/animations.js';
 
 test('reorderIds moves item and clamps target', () => {
   assert.deepEqual(reorderIds(['a','b','c','d'], 0, 2), ['b','c','a','d']);
@@ -17,11 +17,19 @@ test('sortByCustomOrder follows saved order, new tickets last by newest', () => 
   assert.deepEqual(sortByCustomOrder(tickets, []).map(t => t.id), ['n','y','z','x']);
 });
 
-test('isFavoriteCollapsed derives collapsed big-heart state from pinned only', () => {
-  assert.equal(isFavoriteCollapsed({ pinned: true }), true);
-  assert.equal(isFavoriteCollapsed({ pinned: false }), false);
-  assert.equal(isFavoriteCollapsed({}), false);
-  assert.equal(isFavoriteCollapsed({ pinned: true, completed: true }), false);
-  assert.equal(isFavoriteCollapsed({ pinned: true, isDeleted: true }), false);
-  assert.equal(isFavoriteCollapsed(null), false);
+test('isFavorite is icon-only state from pinned, independent of collapse', () => {
+  assert.equal(isFavorite({ pinned: true }), true);
+  assert.equal(isFavorite({ pinned: false }), false);
+  assert.equal(isFavorite({}), false);
+  assert.equal(isFavorite({ pinned: true, completed: true }), false);
+  assert.equal(isFavorite({ pinned: true, isDeleted: true }), false);
+  assert.equal(isFavorite(null), false);
+});
+
+test('collapsed ids parse/toggle round-trip, bad data safe', () => {
+  assert.deepEqual([...parseCollapsedIds('["a","b",3]')], ['a', 'b']);
+  assert.deepEqual([...parseCollapsedIds('oops')], []);
+  assert.deepEqual([...parseCollapsedIds(null)], []);
+  assert.deepEqual([...toggleCollapsedId(new Set(['a']), 'b')], ['a', 'b']);
+  assert.deepEqual([...toggleCollapsedId(new Set(['a', 'b']), 'a')], ['b']);
 });

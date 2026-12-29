@@ -12,9 +12,10 @@ test('favorite wording replaces pin wording in live UI sources', () => {
     assert.ok(src.includes('最愛'), `${f} missing 最愛`);
   }
   const tickets = read('src/js/pages/ticketsPage.js');
-  assert.ok(tickets.includes('ticket-favorite-heart'));
-  assert.ok(tickets.includes('fa-solid fa-heart'));
-  assert.ok(tickets.includes('fa-regular fa-heart'));
+  assert.ok(tickets.includes('ticket-favorite-btn--active'));
+  assert.ok(!tickets.includes('ticket-favorite-center'), 'favorite must not replace whole card');
+  assert.ok(tickets.includes('toggle-collapse'), 'card collapse (UI 01) present');
+  assert.ok(tickets.includes("'fa-solid' : 'fa-regular'} fa-heart"));
   assert.ok(tickets.includes('批次最愛'));
 });
 

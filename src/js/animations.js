@@ -33,10 +33,24 @@ export function animateNumber(el, to, { from = null, duration = 600, format = (v
   requestAnimationFrame(tick);
 }
 
-// 最愛（pinned 欄位，舊資料相容不改名）：最愛即收合大愛心狀態，
-// 由 pinned 直接推導、不另存收合狀態；已使用／回收桶不適用。
-export function isFavoriteCollapsed(ticket) {
+// 最愛（pinned 欄位，舊資料相容不改名）：愛心只是替代圖釘的圖標，
+// 不收起卡片文字；已使用／回收桶不適用。
+export function isFavorite(ticket) {
   return !!ticket?.pinned && !ticket.completed && !ticket.isDeleted;
+}
+
+// 卡片收合（UI 01，獨立於最愛）：收合 id 集合的解析/切換純函式，
+// 狀態存 localStorage，與 pinned 互不干擾。
+export function parseCollapsedIds(raw) {
+  try {
+    const list = JSON.parse(raw || '[]');
+    return new Set(Array.isArray(list) ? list.filter((id) => typeof id === 'string') : []);
+  } catch { return new Set(); }
+}
+export function toggleCollapsedId(ids, id) {
+  const next = new Set(ids);
+  if (next.has(id)) next.delete(id); else next.add(id);
+  return next;
 }
 
 // Motion FLIP：記錄卡片位置，版面改變後從舊位置平滑讓位到新位置。
