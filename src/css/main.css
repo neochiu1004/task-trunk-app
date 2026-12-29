@@ -911,7 +911,13 @@ body.keyboard-open #bottom-nav {
 
 .ticket-view-bg-layer {
   position: fixed;
-  inset: 0;
+  /* v1.7.30: overscan past safe areas so the image fills the whole
+     screen incl. under status bar / home indicator, no white strip */
+  top: calc(-60px - var(--safe-top));
+  bottom: calc(-60px - var(--safe-bottom));
+  left: 0;
+  right: 0;
+  height: calc(100dvh + 120px + var(--safe-top) + var(--safe-bottom));
   z-index: 0;
   pointer-events: none;
   background-size: cover;
@@ -1295,21 +1301,16 @@ input[type="checkbox"]:checked { animation: anim-toggle-pop .28s cubic-bezier(.3
   .ticket-card--drag-shift { transition: none; }
 }
 
-/* v1.7.28: collapsible top/bottom chrome (mobile). Default hidden,
-   small centered handles toggle; state remembered in localStorage. */
-.chrome-handle{display:none}
+/* v1.7.30: collapsible top/bottom chrome via edge swipe (mobile),
+   no visible handles. Default hidden, state in localStorage. */
+.chrome-gesture-hint{display:none}
 @media (max-width:767px){
-  .chrome-handle{display:flex;align-items:center;justify-content:center;position:fixed;left:50%;transform:translateX(-50%);width:56px;height:22px;border-radius:999px;border:1px solid var(--wabi-border);background:rgba(255,255,255,.94);box-shadow:0 2px 10px rgba(0,0,0,.14);z-index:45;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:top .28s ease,bottom .28s ease,opacity .2s ease}
-  .chrome-handle span{display:block;width:26px;height:4px;border-radius:999px;background:#9ca3af}
-  .chrome-handle--top{top:calc(var(--safe-top) + 3px)}
-  /* v1.7.29: bottom handle at right edge, clear of centered add button */
-  .chrome-handle--bottom{left:auto;right:12px;transform:none;bottom:calc(var(--safe-bottom) + 3px)}
-  html.chrome-bottom-open .chrome-handle--bottom{bottom:calc(72px + var(--safe-bottom))}
+  .chrome-gesture-hint{display:block;position:fixed;left:50%;bottom:calc(28px + var(--safe-bottom));transform:translate(-50%,8px);z-index:60;background:rgba(23,23,23,.82);color:#fff;font-size:12px;padding:8px 14px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .4s ease,transform .4s ease;white-space:nowrap}
+  .chrome-gesture-hint--show{opacity:1;transform:translate(-50%,0)}
   #tickets-top-bar{transition:max-height .3s ease,opacity .25s ease,transform .3s ease,margin .3s ease,padding .3s ease;max-height:420px}
   html.chrome-top-hidden #tickets-top-bar{max-height:0;opacity:0;transform:translateY(-10px);pointer-events:none;overflow:hidden;margin-top:0;margin-bottom:0;padding-top:0!important;padding-bottom:0;border-bottom:0}
   html.chrome-bottom-hidden #bottom-nav{transform:translateY(calc(100% + var(--safe-bottom)));opacity:0;pointer-events:none}
-  /* v1.7.29: hidden bottom chrome leaves no blank strip; list reaches screen bottom */
   html.chrome-bottom-hidden body{padding-bottom:0}
-  html.chrome-bottom-hidden .page{padding-bottom:calc(30px + var(--safe-bottom) + var(--keyboard-inset-height))}
-  html.chrome-top-hidden .page{padding-top:26px}
+  html.chrome-bottom-hidden .page{padding-bottom:calc(12px + var(--safe-bottom) + var(--keyboard-inset-height))}
+  html.chrome-top-hidden .page{padding-top:8px}
 }

@@ -336,27 +336,57 @@ class TicketTrunkJijunApp {
 }
 
 
-function bindChromeHandles() {
+function bindChromeGestures() {
+  // v1.7.30: edge-swipe chrome (no visible handles). Edge zones beat
+  // overscroll on iOS PWA, where pull-at-top is unreliable.
   const root = document.documentElement;
-  const bind = (id, key, openClass, hiddenClass) => {
-    const btn = document.getElementById(id);
-    if (!btn) return;
-    const sync = () => btn.setAttribute('aria-expanded', root.classList.contains(openClass) ? 'true' : 'false');
-    sync();
-    btn.addEventListener('click', () => {
-      const open = !root.classList.contains(openClass);
-      root.classList.toggle(openClass, open);
-      root.classList.toggle(hiddenClass, !open);
-      try { localStorage.setItem(key, open ? 'open' : 'hidden'); } catch {}
-      sync();
-    });
+  const setChrome = (which, open) => {
+    const openClass = which === 'top' ? 'chrome-top-open' : 'chrome-bottom-open';
+    const hiddenClass = which === 'top' ? 'chrome-top-hidden' : 'chrome-bottom-hidden';
+    const key = which === 'top' ? 'tasktrunk.chromeTop' : 'tasktrunk.chromeBottom';
+    root.classList.toggle(openClass, open);
+    root.classList.toggle(hiddenClass, !open);
+    try { localStorage.setItem(key, open ? 'open' : 'hidden'); } catch {}
   };
-  bind('chrome-top-handle', 'tasktrunk.chromeTop', 'chrome-top-open', 'chrome-top-hidden');
-  bind('chrome-bottom-handle', 'tasktrunk.chromeBottom', 'chrome-bottom-open', 'chrome-bottom-hidden');
+  let start = null;
+  document.addEventListener('touchstart', (e) => {
+    if (window.innerWidth >= 768 || e.touches.length !== 1) { start = null; return; }
+    const t = e.touches[0];
+    start = { x: t.clientX, y: t.clientY, time: Date.now(),
+      topEdge: t.clientY <= 28, bottomEdge: t.clientY >= window.innerHeight - 28,
+      inTopBar: !!e.target.closest?.('#tickets-top-bar'),
+      inBottomNav: !!e.target.closest?.('#bottom-nav') };
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (!start || e.changedTouches.length !== 1) { start = null; return; }
+    const t = e.changedTouches[0];
+    const dy = t.clientY - start.y, dx = t.clientX - start.x;
+    const quick = Date.now() - start.time < 700;
+    if (quick && Math.abs(dy) >= 48 && Math.abs(dy) > Math.abs(dx) * 1.5) {
+      if (start.topEdge && dy > 0) setChrome('top', true);
+      else if (start.inTopBar && dy < 0) setChrome('top', false);
+      else if (start.bottomEdge && dy < 0) setChrome('bottom', true);
+      else if (start.inBottomNav && dy > 0) setChrome('bottom', false);
+    }
+    start = null;
+  }, { passive: true });
+  // one-time gesture hint, 3s fade
+  try {
+    if (window.innerWidth < 768 && !localStorage.getItem('tasktrunk.chromeGestureHint')) {
+      const hint = document.getElementById('chrome-gesture-hint');
+      if (hint) {
+        hint.hidden = false;
+        requestAnimationFrame(() => hint.classList.add('chrome-gesture-hint--show'));
+        setTimeout(() => { hint.classList.remove('chrome-gesture-hint--show');
+          setTimeout(() => { hint.hidden = true; }, 450); }, 3000);
+      }
+      localStorage.setItem('tasktrunk.chromeGestureHint', 'seen');
+    }
+  } catch {}
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
-  bindChromeHandles();
+  bindChromeGestures();
   const app = new TicketTrunkJijunApp();
   window.app = app;
   try {
