@@ -575,7 +575,7 @@ body.keyboard-open #bottom-nav {
 
 .app-search-input,
 .app-sort-select {
-  min-height: 2.75rem;
+  min-height: 2.5rem;
   border-radius: 10px;
   border: 1px solid var(--wabi-border);
   background: var(--wabi-surface);
@@ -825,8 +825,8 @@ body.keyboard-open #bottom-nav {
   align-items: flex-start;
   border-radius: 999px;
   border: 1px solid transparent;
-  padding: 3px 9px;
-  margin-top: 4px;
+  padding: 2px 8px;
+  margin-top: 3px;
   font-size: 12px;
   font-weight: 700;
   line-height: 1.2;

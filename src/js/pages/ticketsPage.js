@@ -1323,7 +1323,7 @@ export class TicketsPage {
         ? `tabindex="0" role="checkbox" aria-checked="${selected ? 'true' : 'false'}" aria-label="切換票券選取"`
         : '';
       const tagChipClass = this.view === 'active'
-        ? 'ticket-tag ticket-tag--active px-2.5 py-1 rounded-lg text-xs border font-medium'
+        ? 'ticket-tag ticket-tag--active px-2 py-0.5 rounded-lg text-xs border font-medium'
         : 'ticket-tag px-2 py-0.5 rounded-full text-xs bg-wabi-primary/10 text-wabi-primary hover:bg-wabi-primary/20';
       const visibleTags = (ticket.tags || []).slice(0, 2);
       const extraTagCount = (ticket.tags || []).length - visibleTags.length;
@@ -1336,12 +1336,12 @@ export class TicketsPage {
         : ticket.completed
           ? ''
           : isExpiring
-            ? '<span class="text-xs rounded-full px-2 py-1 bg-amber-100 text-amber-700">即將到期</span>'
+            ? '<span class="text-xs rounded-full px-2 py-0.5 bg-amber-100 text-amber-700">即將到期</span>'
             : this.view === 'active'
               ? ''
-              : '<span class="text-xs rounded-full px-2 py-1 bg-slate-100 text-slate-600">可使用</span>';
+              : '<span class="text-xs rounded-full px-2 py-0.5 bg-slate-100 text-slate-600">可使用</span>';
       const originalImageBadge = hasOriginalImage
-        ? '<span class="text-xs rounded-full px-2 py-1 bg-sky-100 text-sky-700"><i class="fa-regular fa-image mr-1"></i>原圖</span>'
+        ? '<span class="text-xs rounded-full px-2 py-0.5 bg-sky-100 text-sky-700"><i class="fa-regular fa-image mr-1"></i>原圖</span>'
         : '';
       const serialHtml = gridColumns === 1 && ticket.serial
         ? `<p class="ticket-card-serial text-xs text-wabi-text-secondary font-mono break-all mt-1">序號：${escapeHtml(ticket.serial)}</p>`
@@ -1351,7 +1351,7 @@ export class TicketsPage {
         ? '<button type="button" data-drag-handle="1" class="ticket-drag-handle shrink-0 px-2 py-1 text-slate-400" title="長按拖拽排序" aria-label="長按拖拽排序">⠿</button>'
         : '';
       const copySerialButton = ticket.serial
-        ? '<button type="button" data-action="copy-serial" class="min-h-11 px-3 py-2.5 rounded-lg bg-wabi-primary/10 text-wabi-primary text-sm" title="複製票號" aria-label="複製票號"><i class="fa-regular fa-copy"></i></button>'
+        ? '<button type="button" data-action="copy-serial" class="min-h-9 px-3 py-1.5 rounded-lg bg-wabi-primary/10 text-wabi-primary text-sm" title="複製票號" aria-label="複製票號"><i class="fa-regular fa-copy"></i></button>'
         : '';
       const isActiveDuplicate = this.view === 'active' && isDuplicateSerial;
       const originalFrameClass = hasOriginalImage ? 'ticket-card--has-original' : '';
@@ -1359,7 +1359,7 @@ export class TicketsPage {
       const redeemedCardClass = ticket.completed && !ticket.isDeleted ? 'ticket-card--redeemed' : '';
       const redeemedStampOverlay = ticket.completed && !ticket.isDeleted ? '<div class="ticket-card-redeemed-stamp" aria-hidden="true">已核銷</div>' : '';
       if (ultraCompactCard) {
-        const compactPaddingClass = compactGrid ? 'p-2.5' : 'p-3';
+        const compactPaddingClass = compactGrid ? 'px-2.5 py-1.5' : 'px-3 py-2';
         const cardStyle = `style="background-color: ${hexToRgba(cardBgColor, cardOpacity)}; border-color: ${hexToRgba(cardBorderColor, 0.55)};${isCardFullyTransparent ? ' box-shadow: none;' : ''}${cardHeight > 0 ? ` min-height: ${cardHeight}px;` : ''}"`;
         const compactExpiryCardClass = expiryState === 'expired'
           ? 'ticket-card--expiry-expired'
@@ -1414,7 +1414,7 @@ export class TicketsPage {
                 ${hasOriginalImage ? '<span class="ticket-card-original-pill text-[10px] rounded-full px-1.5 py-0.5 bg-sky-100 text-sky-700 whitespace-nowrap"><i class="fa-regular fa-image mr-1"></i>原圖</span>' : ''}
               </div>
             </div>
-            ${this.view === 'completed' || this.view === 'deleted' ? '' : `<div class="ticket-card-actions flex flex-wrap gap-2 mt-2" data-no-swipe="1"><button data-action="edit" class="flex-1 min-h-11 px-5 py-2.5 rounded-lg bg-wabi-primary/10 text-wabi-primary text-sm font-semibold">編輯</button>${copySerialButton}</div>`}
+            ${this.view === 'completed' || this.view === 'deleted' ? '' : `<div class="ticket-card-actions flex flex-wrap gap-1.5 mt-1.5" data-no-swipe="1"><button data-action="edit" class="flex-1 min-h-9 px-5 py-1.5 rounded-lg bg-wabi-primary/10 text-wabi-primary text-sm font-semibold">編輯</button>${copySerialButton}</div>`}
           </article>
         `;
       }
@@ -1426,11 +1426,11 @@ export class TicketsPage {
         : `
             ${originalImageBadge}
             ${showTagChips ? tagsHtml : ''}
-            ${!hideTagAndSerial && isDuplicateSerial ? '<span class="text-xs rounded-full px-2 py-1 bg-orange-100 text-orange-700">重複序號</span>' : ''}
+            ${!hideTagAndSerial && isDuplicateSerial ? '<span class="text-xs rounded-full px-2 py-0.5 bg-orange-100 text-orange-700">重複序號</span>' : ''}
           `;
       const metaRow = (tagBadges || statusBadge)
         ? `
-          <div class="flex items-center justify-between gap-2 mt-2">
+          <div class="flex items-center justify-between gap-2 mt-1.5">
             <div class="flex gap-1.5 flex-wrap">
               ${tagBadges}
             </div>
@@ -1463,7 +1463,7 @@ export class TicketsPage {
         : '';
       const editButton = this.view === 'completed' || this.view === 'deleted'
         ? ''
-        : '<button data-action="edit" class="flex-1 min-h-11 px-5 py-2.5 rounded-lg bg-wabi-primary/10 text-wabi-primary text-sm font-semibold">編輯</button>';
+        : '<button data-action="edit" class="flex-1 min-h-9 px-5 py-1.5 rounded-lg bg-wabi-primary/10 text-wabi-primary text-sm font-semibold">編輯</button>';
       const standardExpiryClass = expiryState === 'expired'
         ? 'ticket-card-expiry-highlight ticket-card-expiry-highlight--expired'
         : expiryState === 'today'
@@ -1486,9 +1486,9 @@ export class TicketsPage {
           ? (ticket.expiry ? `${escapeHtml(ticket.expiry)}${expiryCountdown ? ` · ${escapeHtml(expiryCountdown)}` : ''}` : '無期限')
           : `${escapeHtml(ticket.expiry || '無期限')}${expiryCountdown ? ` <span class="ticket-card-expiry-countdown">${escapeHtml(expiryCountdown)}</span>` : ''}`;
       const cardPaddingClass = this.view === 'active'
-        ? (compactGrid ? 'p-2.5' : 'p-3')
-        : (compactGrid ? 'p-3' : 'p-4');
-      const headerMarginClass = this.view === 'active' ? 'mb-2' : 'mb-3';
+        ? (compactGrid ? 'px-2.5 py-1.5' : 'px-3 py-2')
+        : (compactGrid ? 'px-3 py-2' : 'p-3');
+      const headerMarginClass = this.view === 'active' ? 'mb-1' : 'mb-2';
       const imageClass = this.view === 'active'
         ? 'ticket-card-thumbnail ticket-card-thumbnail--active ticket-card-thumbnail--active-floating'
         : (compactGrid
@@ -1529,7 +1529,7 @@ export class TicketsPage {
               <div class="min-w-0 flex-1">
                 <div class="flex items-start justify-between gap-3">
                   <div class="min-w-0 flex-1">
-                    <h3 class="font-semibold text-wabi-primary text-base truncate">${escapeHtml(ticket.productName || '未命名票券')}</h3>
+                    <h3 class="font-semibold text-wabi-primary text-[15px] leading-snug truncate">${escapeHtml(ticket.productName || '未命名票券')}</h3>
                     <p class="${standardExpiryClass}">${standardExpiryPrefix}${standardExpiryDisplay}</p>
                     ${serialHtml}
                   </div>
@@ -1550,7 +1550,7 @@ export class TicketsPage {
 
           ${displayedMetaRow}
 
-          <div class="ticket-card-actions flex flex-wrap gap-2" data-no-swipe="1">
+          <div class="ticket-card-actions flex flex-wrap gap-1.5 mt-1.5" data-no-swipe="1">
             ${editButton}
             ${copySerialButton}
             ${primaryAction}
@@ -1738,8 +1738,8 @@ export class TicketsPage {
       ${backgroundLayerHtml}
       <section class="page active relative z-10 px-4 pt-0 pb-24 md:pb-8 max-w-5xl mx-auto">
         <div id="tickets-top-bar-spacer" aria-hidden="true"></div>
-        <div id="tickets-top-bar" class="app-top-bar z-30 -mx-4 px-4 pb-2 mb-3" style="padding-top: 0.5rem;">
-          <header class="flex items-center justify-between mb-2 gap-3">
+        <div id="tickets-top-bar" class="app-top-bar z-30 -mx-4 px-4 pb-1.5 mb-2" style="padding-top: 0.375rem;">
+          <header class="flex items-center justify-between mb-1.5 gap-3">
             <div class="min-w-0 flex items-baseline gap-2">
               <h1 class="text-xl leading-tight font-black text-wabi-primary truncate tracking-normal">${escapeHtml(this.app.state.settings.appTitle)}</h1>
               <span class="text-[11px] text-wabi-text-secondary font-semibold shrink-0">${meta.title} · <span class="anim-number" data-anim-count="${currentViewTotal}">${currentViewTotal}</span> · v${APP_VERSION}</span>
@@ -1813,7 +1813,7 @@ export class TicketsPage {
           <div class="flex items-center gap-2 mt-2">
             <button type="button" id="quick-purge-deleted-visible" class="min-h-11 px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 text-white border border-red-600">一鍵清空回收桶（${deletedTotalCount}）</button>
           </div>` : ''}
-          <div id="tickets-summary-line" class="app-summary-line mt-2">${this.buildSummaryLineHtml(this.getSummaryContext(tickets))}</div>
+          <div id="tickets-summary-line" class="app-summary-line mt-1.5">${this.buildSummaryLineHtml(this.getSummaryContext(tickets))}</div>
         </div>
         </div>
 
@@ -2161,7 +2161,7 @@ export class TicketsPage {
       ? 'grid grid-cols-3 gap-1.5'
       : gridColumns === 2
         ? 'grid grid-cols-2 gap-2'
-        : 'grid gap-3';
+        : 'grid gap-2';
     if (ultraCompactCard) {
       ticketGridClass = gridColumns === 3
         ? 'grid grid-cols-3 gap-1.5'
