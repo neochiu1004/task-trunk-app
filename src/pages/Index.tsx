@@ -264,7 +264,7 @@ const Index = () => {
         image: payload.image || t.image, 
         expiry: payload.expiry ? payload.expiry.replace(/-/g, '/') : t.expiry,
         redeemUrl: newRedeemUrl,
-        // 置頂只適用於未使用票券：已使用／回收桶中的票券不套用設為置頂
+        // 最愛只適用於未使用票券：已使用／回收桶中的票券不套用設為最愛
         ...(payload.setPinned === true && !t.completed && !t.isDeleted ? { pinned: true } : payload.setPinned === false ? { pinned: false } : {}),
       };
     }));
@@ -541,7 +541,7 @@ const Index = () => {
                     index={index}
                     hasHealthIssue={healthIssueSerials.has(t.serial || '')}
                     onTogglePin={(id) => {
-                      // 置頂只適用於未使用票券
+                      // 最愛只適用於未使用票券
                       setTasks(prev => prev.map(tk => tk.id === id && !tk.completed && !tk.isDeleted ? { ...tk, pinned: !tk.pinned } : tk));
                     }}
                   />

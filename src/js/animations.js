@@ -15,12 +15,15 @@ export function animateNumber(el, to, { from = null, duration = 600, format = (v
   if (!Number.isFinite(target)) { el.textContent = format(to); return; }
   const start = from === null ? Number(el.dataset.animValue ?? target) : Number(from);
   el.dataset.animValue = String(target);
+  // 拖滑桿時連續呼叫：只讓最後一輪 rAF 寫入，避免舊輪蓋掉終值。
+  const token = (el._animToken = (el._animToken || 0) + 1);
   if (prefersReducedMotion() || !Number.isFinite(start) || start === target || duration <= 0) {
     el.textContent = format(target);
     return;
   }
   const t0 = performance.now();
   const tick = (now) => {
+    if (el._animToken !== token) return;
     const p = Math.min(1, (now - t0) / duration);
     const eased = 1 - Math.pow(1 - p, 3);
     el.textContent = format(start + (target - start) * eased);
@@ -28,6 +31,12 @@ export function animateNumber(el, to, { from = null, duration = 600, format = (v
     else el.textContent = format(target); // 終值精確，不滾過頭
   };
   requestAnimationFrame(tick);
+}
+
+// 最愛（pinned 欄位，舊資料相容不改名）：最愛即收合大愛心狀態，
+// 由 pinned 直接推導、不另存收合狀態；已使用／回收桶不適用。
+export function isFavoriteCollapsed(ticket) {
+  return !!ticket?.pinned && !ticket.completed && !ticket.isDeleted;
 }
 
 // Motion FLIP：記錄卡片位置，版面改變後從舊位置平滑讓位到新位置。

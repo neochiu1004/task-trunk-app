@@ -439,7 +439,7 @@ export const AddModal: React.FC<AddModalProps> = ({
             <div>
               <div className="text-sm font-semibold text-foreground">圖片與進階設定</div>
               <div className="mt-1 text-[11px] text-muted-foreground">
-                封面縮圖、原圖掃碼、標籤、跳轉網址與置頂設定
+                封面縮圖、原圖掃碼、標籤、跳轉網址與最愛設定
               </div>
             </div>
             <ChevronDown
@@ -518,12 +518,12 @@ export const AddModal: React.FC<AddModalProps> = ({
                       ? 'bg-amber-500/15 border-amber-500/40 text-amber-500'
                       : 'glass-card border-border/50 text-muted-foreground'
                   }`}
-                  title="設定是否置頂"
+                  title="設定是否最愛"
                 >
-                  <span className="text-sm font-medium">置頂顯示</span>
+                  <span className="text-sm font-medium">最愛顯示</span>
                   <span className="flex items-center gap-2 text-sm font-semibold">
                     <Pin size={18} className={isPinned ? 'fill-amber-500' : ''} />
-                    {isPinned ? '已置頂' : '未置頂'}
+                    {isPinned ? '已最愛' : '未最愛'}
                   </span>
                 </button>
 

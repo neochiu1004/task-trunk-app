@@ -312,12 +312,12 @@ class TicketTrunkJijunApp {
 
     const lines = expiring
       .sort((a, b) => (a.pinned === b.pinned ? 0 : a.pinned ? -1 : 1))
-      .map((t) => `• ${t.pinned ? '📌 ' : ''}${t.productName}（${t.expiry}）${t.serial ? `｜${t.serial}` : ''}`)
+      .map((t) => `• ${t.pinned ? '❤️ ' : ''}${t.productName}（${t.expiry}）${t.serial ? `｜${t.serial}` : ''}`)
       .join('\n');
 
     const pinnedCount = expiring.filter((x) => x.pinned).length;
     const sourceLabel = getClientSourceLabel();
-    const text = `⏰ *[到期提醒]* 共 ${expiring.length} 張快到期${pinnedCount ? `（含 ${pinnedCount} 張優先）` : ''}：\n${lines}\n\n來源：${sourceLabel}`;
+    const text = `⏰ *[到期提醒]* 共 ${expiring.length} 張快到期${pinnedCount ? `（含 ${pinnedCount} 張最愛）` : ''}：\n${lines}\n\n來源：${sourceLabel}`;
 
     const result = await sendTelegramMessage(tgToken, tgChatId, text);
     if (!result.success) return;

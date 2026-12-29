@@ -562,10 +562,10 @@ export const RedeemModal: React.FC<RedeemModalProps> = ({
                             : 'glass-card border-border/50 text-muted-foreground'
                         }`}
                       >
-                        <span className="text-sm font-medium">置頂顯示</span>
+                        <span className="text-sm font-medium">最愛顯示</span>
                         <span className="flex items-center gap-2 text-sm font-semibold">
                           <Pin size={16} className={editPinned ? 'fill-amber-500' : ''} />
-                          {editPinned ? '已置頂' : '未置頂'}
+                          {editPinned ? '已最愛' : '未最愛'}
                         </span>
                       </button>
                     </motion.div>

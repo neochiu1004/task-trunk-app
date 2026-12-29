@@ -1335,3 +1335,30 @@ input[type="checkbox"]:checked { animation: anim-toggle-pop .28s cubic-bezier(.3
   html.chrome-bottom-hidden .page{padding-bottom:calc(12px + var(--safe-bottom) + var(--keyboard-inset-height))}
   html.chrome-top-hidden .page{padding-top:8px}
 }
+
+/* v1.7.33 最愛收合卡：文字收起、中央大愛心（pinned 推導） */
+.ticket-favorite-center {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; gap: 2px; padding: 4px 8px 2px;
+}
+.ticket-favorite-heart {
+  color: #f43f5e; font-size: 44px; line-height: 1;
+  display: grid; place-items: center; width: 64px; height: 64px;
+  border-radius: 9999px; transition: transform 0.15s ease;
+}
+.ticket-favorite-heart:active { transform: scale(0.9); }
+.ticket-card--grid-2 .ticket-favorite-heart { font-size: 34px; width: 52px; height: 52px; }
+.ticket-card--grid-3 .ticket-favorite-heart { font-size: 28px; width: 44px; height: 44px; }
+.ticket-favorite-title {
+  font-size: 12px; font-weight: 600; color: var(--wabi-text-secondary);
+  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ticket-favorite-expiry { font-size: 11px; color: var(--wabi-text-secondary); }
+.ticket-favorite-expiry--urgent { color: #e11d48; font-weight: 700; }
+.ticket-favorite-btn {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9999px;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+.ticket-favorite-btn:active { transform: scale(0.85); color: #f43f5e; }
+/* v1.7.33 設定滑桿數值滾動：等寬數字不跳寬 */
+.slider-value-roll { display: inline-block; font-variant-numeric: tabular-nums; }

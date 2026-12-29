@@ -8,7 +8,7 @@ import {
   getBackgroundLayerStyle,
   GLASS_CARD_OPACITY,
 } from '../utils.js';
-import { animateNumber, captureCardRects, flipCards, sortByCustomOrder, copyWithFeedback } from '../animations.js';
+import { animateNumber, captureCardRects, flipCards, sortByCustomOrder, copyWithFeedback, isFavoriteCollapsed, prefersReducedMotion } from '../animations.js';
 const APP_VERSION = __APP_VERSION__;
 // bwip-js／qrious 體積大，只在核銷模式真的要畫條碼／QR 時才動態載入（各自拆成獨立 chunk、由 SW 快取），
 // 不要綁進 ticketsPage 主 chunk 拖慢首屏。
@@ -1363,6 +1363,23 @@ export class TicketsPage {
       const duplicateCardClass = isActiveDuplicate ? 'ticket-card--duplicate' : '';
       const redeemedCardClass = ticket.completed && !ticket.isDeleted ? 'ticket-card--redeemed' : '';
       const redeemedStampOverlay = ticket.completed && !ticket.isDeleted ? '<div class="ticket-card-redeemed-stamp" aria-hidden="true">已核銷</div>' : '';
+      // 最愛收合卡（v1.7.33）：pinned 推導，文字收起、中央大愛心＋小標題/到期；
+      // 再按愛心展開。選取框與拖拽把手保留，滑動手勢照舊。
+      if (isFavoriteCollapsed(ticket) && this.view === 'active') {
+        const favStyle = `style="background-color: ${hexToRgba(cardBgColor, cardOpacity)}; border-color: ${hexToRgba(cardBorderColor, 0.55)};${isCardFullyTransparent ? ' box-shadow: none;' : ''}"`;
+        const favExpiry = expiryCountdown || ticket.expiry || '無期限';
+        return `
+          <article class="ticket-card ticket-card--favorite ticket-card--grid-${gridColumns} ${originalFrameClass} ${duplicateCardClass} ${selectedVisual ? 'ticket-card--selected' : ''} rounded-2xl border px-3 py-3 shadow-sm" data-ticket-id="${ticket.id}" ${selectionA11yAttrs} data-swipe-enabled="1" data-swipe-left-label="核銷" data-swipe-right-label="回收" ${favStyle}>
+            ${this.app.state.ui.selectionMode ? `<input type="checkbox" data-select="${ticket.id}" ${selected ? 'checked' : ''} class="absolute left-2 top-2 z-10 h-4 w-4">` : ''}
+            ${dragHandleHtml ? `<span class="absolute right-1 top-1 z-10">${dragHandleHtml}</span>` : ''}
+            <div class="ticket-favorite-center">
+              <button type="button" data-action="toggle-pin" class="ticket-favorite-heart" title="取消最愛" aria-label="取消最愛，展開票券" aria-pressed="true"><i class="fa-solid fa-heart"></i></button>
+              <p class="ticket-favorite-title">${escapeHtml(ticket.productName || '未命名票券')}</p>
+              <p class="ticket-favorite-expiry${expiryState === 'expired' || expiryState === 'today' ? ' ticket-favorite-expiry--urgent' : ''}">${escapeHtml(favExpiry)}</p>
+            </div>
+          </article>
+        `;
+      }
       if (ultraCompactCard) {
         const compactPaddingClass = compactGrid ? 'px-2.5 py-1.5' : 'px-3 py-2';
         const cardStyle = `style="background-color: ${hexToRgba(cardBgColor, cardOpacity)}; border-color: ${hexToRgba(cardBorderColor, 0.55)};${isCardFullyTransparent ? ' box-shadow: none;' : ''}${cardHeight > 0 ? ` min-height: ${cardHeight}px;` : ''}"`;
@@ -1415,7 +1432,7 @@ export class TicketsPage {
               </div>
               <div class="flex items-center gap-1">
                 ${dragHandleHtml}
-                ${ticket.pinned && !ticket.completed && !ticket.isDeleted ? '<span class="ticket-card-pin-pill text-[10px] rounded-full px-1.5 py-0.5 bg-amber-100 text-amber-700 whitespace-nowrap" title="置頂票券"><i class="fa-solid fa-thumbtack"></i></span>' : ''}
+                ${!ticket.completed && !ticket.isDeleted ? '<button type="button" data-action="toggle-pin" class="ticket-favorite-btn text-sm shrink-0 text-slate-300" title="設為最愛" aria-label="設為最愛" aria-pressed="false"><i class="fa-regular fa-heart"></i></button>' : ''}
                 ${hasOriginalImage ? '<span class="ticket-card-original-pill text-[10px] rounded-full px-1.5 py-0.5 bg-sky-100 text-sky-700 whitespace-nowrap"><i class="fa-regular fa-image mr-1"></i>原圖</span>' : ''}
               </div>
             </div>
@@ -1539,8 +1556,8 @@ export class TicketsPage {
                     ${serialHtml}
                   </div>
                   ${dragHandleHtml}
-                  ${!ticket.completed && !ticket.isDeleted ? `<button data-action="toggle-pin" class="text-sm shrink-0 ${ticket.pinned ? 'text-amber-500' : 'text-slate-300'}" title="置頂">
-                    <i class="fa-solid fa-thumbtack"></i>
+                  ${!ticket.completed && !ticket.isDeleted ? `<button type="button" data-action="toggle-pin" class="ticket-favorite-btn text-sm shrink-0 text-slate-300" title="設為最愛" aria-label="設為最愛" aria-pressed="false">
+                    <i class="fa-regular fa-heart"></i>
                   </button>` : ''}
                 </div>
               </div>
@@ -1637,19 +1654,19 @@ export class TicketsPage {
       });
     }
 
-    // 自訂順序（dnd 拖拽）：使用者排的順序優先，置頂/緊急度不介入。
+    // 自訂順序（dnd 拖拽）：使用者排的順序優先，最愛/緊急度不介入。
     if (sortType === 'custom' && this.view === 'active') {
       return sortByCustomOrder(list, this.app.state.settings.ticketOrder);
     }
 
     // 依建立日期排序（最新/最早建立）時完全照建立時間排：
-    // 置頂、重複序號、到期緊急度都不優先。
+    // 最愛、重複序號、到期緊急度都不優先。
     const pureCreatedSort = sortType === 'newest' || sortType === 'oldest';
     list.sort((a, b) => {
       if (!pureCreatedSort && this.view === 'active' && duplicateSerials.has(a.serial) !== duplicateSerials.has(b.serial)) {
         return duplicateSerials.has(a.serial) ? -1 : 1;
       }
-      // 置頂只適用於未使用票券：只有待使用視圖才讓置頂票券排到前面。
+      // 最愛只適用於未使用票券：只有待使用視圖才讓最愛票券排到前面。
       if (!pureCreatedSort && this.view === 'active' && a.pinned !== b.pinned) return a.pinned ? -1 : 1;
       if (this.view === 'completed') {
         // Completed tickets always ignore pinning and stay ordered by the
@@ -1849,7 +1866,7 @@ export class TicketsPage {
                   ${this.view === 'deleted' ? `${batchButton('restore', '批次還原', 'px-3 py-1 rounded-lg bg-emerald-100 text-emerald-700 text-xs')}${batchButton('purge', '批次永久刪除', 'px-3 py-1 rounded-lg bg-red-100 text-red-700 text-xs')}` : ''}
                   ${this.view === 'active' ? batchButton('complete', '批次已用', 'px-3 py-1 rounded-lg bg-emerald-100 text-emerald-700 text-xs') : ''}
                   ${this.view === 'completed' ? batchButton('uncomplete', '批次取消已用', 'px-3 py-1 rounded-lg bg-slate-100 text-xs') : ''}
-                  ${this.view === 'active' ? `${batchButton('pin', '批次置頂', 'px-3 py-1 rounded-lg bg-amber-100 text-amber-700 text-xs')}${batchButton('unpin', '批次取消置頂', 'px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs')}` : ''}
+                  ${this.view === 'active' ? `${batchButton('pin', '批次最愛', 'px-3 py-1 rounded-lg bg-rose-100 text-rose-700 text-xs')}${batchButton('unpin', '取消最愛', 'px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs')}` : ''}
                   ${batchButton('add-tag', '批次加標籤', 'px-3 py-1 rounded-lg bg-wabi-primary/10 text-wabi-primary text-xs')}
                   ${batchButton('remove-tag', '批次移標籤', 'px-3 py-1 rounded-lg bg-wabi-primary/10 text-wabi-primary text-xs')}
                   ${batchButton('apply-template', '批次套用範本', 'px-3 py-1 rounded-lg bg-wabi-primary/10 text-wabi-primary text-xs')}
@@ -2053,7 +2070,7 @@ export class TicketsPage {
         }
 
         if (action === 'toggle-pin') {
-          // 置頂只適用於未使用票券：已使用／回收桶中的票券不可置頂，並順手清除殘留標記。
+          // 最愛只適用於未使用票券：已使用／回收桶中的票券不可設最愛，並順手清除殘留標記。
           if (ticket.completed || ticket.isDeleted) {
             if (ticket.pinned) {
               ticket.pinned = false;
@@ -2062,9 +2079,37 @@ export class TicketsPage {
             }
             return;
           }
+          // Animate UI 回彈＋Motion 讓位：先記卡片群與愛心位置，render 後
+          // 相鄰卡 FLIP 讓位，愛心由舊位滑到新位（中央放大／回原位縮小）。
+          const grid = article.parentElement;
+          const beforeRects = captureCardRects(grid);
+          const beforeCardRect = article.getBoundingClientRect();
+          const beforeHeartRect = btn.getBoundingClientRect();
           ticket.pinned = !ticket.pinned;
           await this.app.persistTasks();
-          this.render();
+          await this.render();
+          const newGrid = root.querySelector('#tickets-grid');
+          flipCards(newGrid, beforeRects, { duration: 380 });
+          const newCard = [...(newGrid?.querySelectorAll('[data-ticket-id]') || [])]
+            .find((el) => el.dataset.ticketId === ticketId);
+          const newHeart = newCard?.querySelector('[data-action="toggle-pin"]');
+          if (newCard && newHeart && !prefersReducedMotion()) {
+            const afterCardRect = newCard.getBoundingClientRect();
+            const afterHeartRect = newHeart.getBoundingClientRect();
+            const dx = (beforeHeartRect.left + beforeHeartRect.width / 2 - beforeCardRect.left)
+              - (afterHeartRect.left + afterHeartRect.width / 2 - afterCardRect.left);
+            const dy = (beforeHeartRect.top + beforeHeartRect.height / 2 - beforeCardRect.top)
+              - (afterHeartRect.top + afterHeartRect.height / 2 - afterCardRect.top);
+            const scale = Math.max(0.2, Math.min(3, beforeHeartRect.width / Math.max(1, afterHeartRect.width)));
+            newHeart.animate(
+              [{ transform: `translate(${dx}px, ${dy}px) scale(${scale})` }, { transform: 'translate(0, 0) scale(1)' }],
+              { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' },
+            );
+            newCard.querySelector('.ticket-favorite-center')?.animate(
+              [{ opacity: 0.35 }, { opacity: 1 }],
+              { duration: 300, easing: 'ease-out' },
+            );
+          }
           return;
         }
 
@@ -2191,7 +2236,7 @@ export class TicketsPage {
     const pinnedVisibleCount = tickets.filter((t) => t.pinned && !t.completed && !t.isDeleted).length;
     const currentViewTotal = this.view === 'active' ? activeTotalCount : this.view === 'completed' ? completedTotalCount : deletedTotalCount;
     const viewStatusCaption = this.view === 'active'
-      ? `快到期 ${urgentActiveCount} 張${pinnedVisibleCount ? ` · 優先 ${pinnedVisibleCount} 張` : ''}`
+      ? `快到期 ${urgentActiveCount} 張${pinnedVisibleCount ? ` · 最愛 ${pinnedVisibleCount} 張` : ''}`
       : this.view === 'completed'
         ? `已核銷 ${completedTotalCount} 張`
         : `待整理 ${deletedTotalCount} 張`;
@@ -2630,12 +2675,12 @@ export class TicketsPage {
         }
 
         if (action === 'pin') {
-          const ok = window.confirm(`確定將選取的 ${ids.length} 張票券設為置頂？`);
+          const ok = window.confirm(`確定將選取的 ${ids.length} 張票券設為最愛？`);
           if (!ok) return;
         }
 
         if (action === 'unpin') {
-          const ok = window.confirm(`確定將選取的 ${ids.length} 張票券取消置頂？`);
+          const ok = window.confirm(`確定將選取的 ${ids.length} 張票券取消最愛？`);
           if (!ok) return;
         }
 
@@ -2721,7 +2766,7 @@ export class TicketsPage {
             return { ...ticket, completed: true, completedAt, pinned: false };
           }
           if (action === 'uncomplete') return { ...ticket, completed: false, completedAt: undefined, pinned: false };
-          // 置頂只適用於未使用票券，已使用／回收桶中的票券不套用。
+          // 最愛只適用於未使用票券，已使用／回收桶中的票券不套用。
           if (action === 'pin') return ticket.completed || ticket.isDeleted ? ticket : { ...ticket, pinned: true };
           if (action === 'unpin') return { ...ticket, pinned: false };
           return ticket;
@@ -2739,11 +2784,13 @@ export class TicketsPage {
           purge: '已永久刪除選取票券',
           complete: '已標記為已使用',
           uncomplete: '已改回未使用',
-          pin: '已批次置頂',
-          unpin: '已取消批次置頂',
+          pin: '已批次最愛',
+          unpin: '已取消批次最愛',
         };
         showToast(actionMessages[action] || '批次操作完成', 'success');
-        this.render();
+        // 批次最愛/取消最愛同步收合/展開，卡片 FLIP 讓位。
+        if (action === 'pin' || action === 'unpin') this.renderWithFlip();
+        else this.render();
       });
     });
 

@@ -42,7 +42,7 @@ interface BatchEditModalProps {
   onRenameTemplate: (id: string, newLabel: string) => void;
   onEditTemplate?: (id: string, updates: Partial<Omit<Template, 'id'>>) => void;
   redeemUrlPresets?: RedeemUrlPreset[];
-  /** 置頂只適用於未使用票券：只有在待使用視圖開啟批次編輯時才顯示優先標記區塊 */
+  /** 最愛只適用於未使用票券：只有在待使用視圖開啟批次編輯時才顯示優先標記區塊 */
   allowPin?: boolean;
 }
 
@@ -346,7 +346,7 @@ export const BatchEditModal: React.FC<BatchEditModalProps> = ({
           )}
         </motion.div>
 
-        {/* Pinned（置頂只適用於未使用票券） */}
+        {/* Pinned（最愛只適用於未使用票券） */}
         {allowPin && (
         <motion.div
           custom={6}

@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+
+test('favorite wording replaces pin wording in live UI sources', () => {
+  for (const f of ['src/js/pages/ticketsPage.js', 'src/js/pages/addPage.js', 'src/js/main.js']) {
+    const src = read(f);
+    assert.ok(!src.includes('置頂'), `${f} still has 置頂`);
+    assert.ok(!src.includes('fa-thumbtack'), `${f} still has thumbtack`);
+    assert.ok(src.includes('最愛'), `${f} missing 最愛`);
+  }
+  const tickets = read('src/js/pages/ticketsPage.js');
+  assert.ok(tickets.includes('ticket-favorite-heart'));
+  assert.ok(tickets.includes('fa-solid fa-heart'));
+  assert.ok(tickets.includes('fa-regular fa-heart'));
+  assert.ok(tickets.includes('批次最愛'));
+});
+
+test('settings sliders roll values and bg preview is 9:16 portrait', () => {
+  const settings = read('src/js/pages/settingsPage.js');
+  assert.ok(settings.includes('aspect-ratio:9/16'));
+  assert.ok(settings.includes('max-width:220px'));
+  assert.ok(!settings.includes('height:180px'));
+  // 14 slider labels wired through rollSliderValue (+1 definition)
+  assert.ok((settings.match(/rollSliderValue\(/g) || []).length >= 15);
+});

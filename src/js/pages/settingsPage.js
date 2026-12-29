@@ -15,6 +15,25 @@ import {
   GLASS_CARD_OPACITY,
 } from '../utils.js';
 import { buildBatchTickets, validateBatchRows } from '../services/batchImportService.js';
+import { animateNumber, prefersReducedMotion } from '../animations.js';
+
+// Magic UI 滑桿微交互（v1.7.33）：拖動時數值滾動到終值（180ms 不 lag）
+// ＋小回彈；終值精確，reduced-motion 直接到位（animateNumber 內建）。
+function rollSliderValue(el, value, format) {
+  if (!el) return;
+  el.classList.add('slider-value-roll');
+  const prev = Number(el.dataset.animValue);
+  animateNumber(el, value, { duration: 180, format });
+  if (Number.isFinite(prev) && prev !== value && !prefersReducedMotion()) {
+    el.animate(
+      [{ transform: 'translateY(2px) scale(1.12)' }, { transform: 'translateY(0) scale(1)' }],
+      { duration: 180, easing: 'cubic-bezier(.34,1.56,.64,1)' },
+    );
+  }
+}
+const pctFormat = (v) => `${Math.round(v)}%`;
+const pxFormat = (v) => `${Math.round(v)}px`;
+const cardHeightFormat = (v) => (Math.round(v) > 0 ? `${Math.round(v)}px` : '自動');
 
 const SWIPE_HINT_STORAGE_KEY = 'wallet_swipe_hint_seen_v1';
 const APP_VERSION = __APP_VERSION__;
@@ -446,7 +465,7 @@ export class SettingsPage {
                   <button id="active-bg-fit-contain" type="button" class="px-3 py-1.5 rounded-lg border text-xs ${activeBgFit === 'contain' ? 'border-wabi-primary text-wabi-primary font-semibold' : 'border-wabi-border'}">完整顯示</button>
                 </div>
               </div>
-              <div id="active-bg-transform-preview" class="relative rounded-xl overflow-hidden border border-wabi-border ${activeBackgroundImages.length ? '' : 'hidden'}" style="height:180px;">
+              <div id="active-bg-transform-preview" class="relative rounded-xl overflow-hidden border border-wabi-border ${activeBackgroundImages.length ? '' : 'hidden'}" style="aspect-ratio:9/16;width:100%;max-width:220px;margin-inline:auto;">
                 <div id="active-bg-preview-blur" class="absolute inset-0" style="background-image:url('${escapeHtml(activeBackgroundImages[0] || '')}');background-size:cover;background-position:center;filter:blur(18px) saturate(1.15);transform:scale(1.12);"></div>
                 <div id="active-bg-preview-main" class="absolute inset-0" style="background-image:url('${escapeHtml(activeBackgroundImages[0] || '')}');background-repeat:no-repeat;"></div>
               </div>
@@ -1017,47 +1036,47 @@ export class SettingsPage {
     };
     const syncOpacityLabels = () => {
       if (activeBgOpacityValue && activeBgOpacityInput) {
-        activeBgOpacityValue.textContent = `${Math.max(0, Math.min(100, Number(activeBgOpacityInput.value) || 0))}%`;
+        rollSliderValue(activeBgOpacityValue, Math.max(0, Math.min(100, Number(activeBgOpacityInput.value) || 0)), pctFormat);
       }
       if (activeCardTransparencyValue && activeCardTransparencyInput) {
-        activeCardTransparencyValue.textContent = `${Math.max(0, Math.min(100, Number(activeCardTransparencyInput.value) || 0))}%`;
+        rollSliderValue(activeCardTransparencyValue, Math.max(0, Math.min(100, Number(activeCardTransparencyInput.value) || 0)), pctFormat);
       }
       if (completedBgOpacityValue && completedBgOpacityInput) {
-        completedBgOpacityValue.textContent = `${Math.max(0, Math.min(100, Number(completedBgOpacityInput.value) || 0))}%`;
+        rollSliderValue(completedBgOpacityValue, Math.max(0, Math.min(100, Number(completedBgOpacityInput.value) || 0)), pctFormat);
       }
       if (completedCardTransparencyValue && completedCardTransparencyInput) {
-        completedCardTransparencyValue.textContent = `${Math.max(0, Math.min(100, Number(completedCardTransparencyInput.value) || 0))}%`;
+        rollSliderValue(completedCardTransparencyValue, Math.max(0, Math.min(100, Number(completedCardTransparencyInput.value) || 0)), pctFormat);
       }
       if (deletedBgOpacityValue && deletedBgOpacityInput) {
-        deletedBgOpacityValue.textContent = `${Math.max(0, Math.min(100, Number(deletedBgOpacityInput.value) || 0))}%`;
+        rollSliderValue(deletedBgOpacityValue, Math.max(0, Math.min(100, Number(deletedBgOpacityInput.value) || 0)), pctFormat);
       }
       if (deletedCardTransparencyValue && deletedCardTransparencyInput) {
-        deletedCardTransparencyValue.textContent = `${Math.max(0, Math.min(100, Number(deletedCardTransparencyInput.value) || 0))}%`;
+        rollSliderValue(deletedCardTransparencyValue, Math.max(0, Math.min(100, Number(deletedCardTransparencyInput.value) || 0)), pctFormat);
       }
       if (activeCardHeightValue && activeCardHeightInput) {
         const cardHeight = Math.max(0, Math.min(360, Number(activeCardHeightInput.value) || 0));
-        activeCardHeightValue.textContent = cardHeight > 0 ? `${cardHeight}px` : '自動';
+        rollSliderValue(activeCardHeightValue, cardHeight, cardHeightFormat);
       }
       if (completedCardHeightValue && completedCardHeightInput) {
         const cardHeight = Math.max(0, Math.min(360, Number(completedCardHeightInput.value) || 0));
-        completedCardHeightValue.textContent = cardHeight > 0 ? `${cardHeight}px` : '自動';
+        rollSliderValue(completedCardHeightValue, cardHeight, cardHeightFormat);
       }
       if (deletedCardHeightValue && deletedCardHeightInput) {
         const cardHeight = Math.max(0, Math.min(360, Number(deletedCardHeightInput.value) || 0));
-        deletedCardHeightValue.textContent = cardHeight > 0 ? `${cardHeight}px` : '自動';
+        rollSliderValue(deletedCardHeightValue, cardHeight, cardHeightFormat);
       }
       if (activeThumbnailScaleValue && activeThumbnailScaleInput) {
         const thumbScale = Math.max(10, Math.min(100, Number(activeThumbnailScaleInput.value) || 100));
-        activeThumbnailScaleValue.textContent = `${thumbScale}%`;
+        rollSliderValue(activeThumbnailScaleValue, thumbScale, pctFormat);
       }
     };
     const syncBgTransformPreview = () => {
       const scale = Math.max(50, Math.min(200, Number(activeBgScaleInput?.value) || 100));
       const posX = Math.max(0, Math.min(100, Number(activeBgPosXInput?.value) || 0));
       const posY = Math.max(0, Math.min(100, Number(activeBgPosYInput?.value) || 0));
-      if (activeBgScaleValue) activeBgScaleValue.textContent = `${scale}%`;
-      if (activeBgPosXValue) activeBgPosXValue.textContent = `${posX}%`;
-      if (activeBgPosYValue) activeBgPosYValue.textContent = `${posY}%`;
+      rollSliderValue(activeBgScaleValue, scale, pctFormat);
+      rollSliderValue(activeBgPosXValue, posX, pctFormat);
+      rollSliderValue(activeBgPosYValue, posY, pctFormat);
       const main = root.querySelector('#active-bg-preview-main');
       if (main) {
         const style = getBackgroundLayerStyle({ bgFit: activeBgFit, bgScale: scale, bgPosX: posX, bgPosY: posY });
@@ -1076,7 +1095,7 @@ export class SettingsPage {
       if (swipeTriggerDistanceInput) swipeTriggerDistanceInput.disabled = !enabled;
       if (swipeTriggerDistanceValue && swipeTriggerDistanceInput) {
         const nextDistance = Math.max(40, Math.min(120, Number(swipeTriggerDistanceInput.value) || 72));
-        swipeTriggerDistanceValue.textContent = `${nextDistance}px`;
+        rollSliderValue(swipeTriggerDistanceValue, nextDistance, pxFormat);
       }
     };
     if (this.importKeydownHandler) {

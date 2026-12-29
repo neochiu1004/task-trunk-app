@@ -203,7 +203,7 @@ export class AddPage {
           <div class="rounded-lg border border-wabi-border/70 p-3">
             <label class="inline-flex items-center gap-2 text-sm font-medium text-wabi-primary">
               <input id="ticket-pinned" type="checkbox" ${editing?.pinned ? 'checked' : ''} />
-              設為置頂票券
+              設為最愛票券
             </label>
           </div>`}
 
@@ -902,7 +902,7 @@ export class AddPage {
         deletedAt: editing?.deletedAt,
         createdAt: editing?.createdAt || Date.now(),
         redeemUrl,
-        // 置頂只適用於未使用票券。
+        // 最愛只適用於未使用票券。
         pinned: !editing?.completed && !editing?.isDeleted && !!root.querySelector('#ticket-pinned')?.checked,
       };
 
