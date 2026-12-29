@@ -1301,12 +1301,15 @@ input[type="checkbox"]:checked { animation: anim-toggle-pop .28s cubic-bezier(.3
   .ticket-card--drag-shift { transition: none; }
 }
 
-/* v1.7.30: collapsible top/bottom chrome via edge swipe (mobile),
-   no visible handles. Default hidden, state in localStorage. */
-.chrome-gesture-hint{display:none}
+/* v1.7.31: collapsible top/bottom chrome via small translucent
+   semicircles at right edge (mobile). Edge swipe conflicted with
+   phone gestures. Default hidden, state in localStorage. */
+.chrome-semicircle{display:none}
 @media (max-width:767px){
-  .chrome-gesture-hint{display:block;position:fixed;left:50%;bottom:calc(28px + var(--safe-bottom));transform:translate(-50%,8px);z-index:60;background:rgba(23,23,23,.82);color:#fff;font-size:12px;padding:8px 14px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .4s ease,transform .4s ease;white-space:nowrap}
-  .chrome-gesture-hint--show{opacity:1;transform:translate(-50%,0)}
+  .chrome-semicircle{display:block;position:fixed;right:0;z-index:60;width:16px;height:32px;padding:0;border:0;background:rgba(23,23,23,.28);border-radius:16px 0 0 16px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .chrome-semicircle::after{content:"";position:absolute;inset:-6px 0 -6px -14px}
+  .chrome-semicircle--top{top:calc(10px + var(--safe-top,0px))}
+  .chrome-semicircle--bottom{bottom:calc(10px + var(--safe-bottom))}
   #tickets-top-bar{transition:max-height .3s ease,opacity .25s ease,transform .3s ease,margin .3s ease,padding .3s ease;max-height:420px}
   html.chrome-top-hidden #tickets-top-bar{max-height:0;opacity:0;transform:translateY(-10px);pointer-events:none;overflow:hidden;margin-top:0;margin-bottom:0;padding-top:0!important;padding-bottom:0;border-bottom:0}
   html.chrome-bottom-hidden #bottom-nav{transform:translateY(calc(100% + var(--safe-bottom)));opacity:0;pointer-events:none}
