@@ -5,6 +5,7 @@ import {
   parseTags,
   showToast,
   normalizeDateInput,
+  getBackgroundLayerStyle,
   GLASS_CARD_OPACITY,
 } from '../utils.js';
 import { animateNumber, captureCardRects, flipCards, sortByCustomOrder, copyWithFeedback } from '../animations.js';
@@ -515,6 +516,8 @@ export class TicketsPage {
       }
       this.backgroundRotationIndex = (this.backgroundRotationIndex + 1) % backgroundImages.length;
       layer.style.backgroundImage = `url('${backgroundImages[this.backgroundRotationIndex]}')`;
+      const blurLayer = this.app.getRoot()?.querySelector('.ticket-view-bg-blur');
+      if (blurLayer) blurLayer.style.backgroundImage = layer.style.backgroundImage;
     }, 8000);
   }
 
@@ -524,6 +527,8 @@ export class TicketsPage {
     if (!layer) return false;
     this.backgroundRotationIndex = (this.backgroundRotationIndex + 1) % backgroundImages.length;
     layer.style.backgroundImage = `url('${backgroundImages[this.backgroundRotationIndex]}')`;
+    const blurLayer = this.app.getRoot()?.querySelector('.ticket-view-bg-blur');
+    if (blurLayer) blurLayer.style.backgroundImage = layer.style.backgroundImage;
     return true;
   }
 
@@ -1687,8 +1692,9 @@ export class TicketsPage {
       this.backgroundRotationIndex = 0;
     }
     const initialBackgroundImage = backgroundImages[this.backgroundRotationIndex] || '';
+    const bgLayerStyle = getBackgroundLayerStyle(viewConfig);
     const backgroundLayerHtml = initialBackgroundImage && showBackground
-      ? `<div class="ticket-view-bg-layer" style="background-image: url('${escapeHtml(initialBackgroundImage)}'); opacity: ${bgOpacity};"></div>`
+      ? `<div class="ticket-view-bg-blur" style="background-image: url('${escapeHtml(initialBackgroundImage)}'); opacity: ${bgOpacity};"></div><div class="ticket-view-bg-layer" style="background-image: url('${escapeHtml(initialBackgroundImage)}'); opacity: ${bgOpacity}; background-size: ${bgLayerStyle.size}; background-position: ${bgLayerStyle.position};"></div>`
       : '';
     const allTags = [...new Set(this.app.state.tasks.flatMap((t) => t.tags || []))].sort();
     const viewBaseTickets = this.app.state.tasks.filter((ticket) => {

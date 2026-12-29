@@ -11,6 +11,7 @@ import {
   sendTelegramMessage,
   showToast,
   validateImportData,
+  getBackgroundLayerStyle,
   GLASS_CARD_OPACITY,
 } from '../utils.js';
 import { buildBatchTickets, validateBatchRows } from '../services/batchImportService.js';
@@ -279,6 +280,13 @@ export class SettingsPage {
     const deletedBgOpacity = Number.isFinite(Number(deletedViewConfig.bgOpacity))
       ? Math.max(0, Math.min(1, Number(deletedViewConfig.bgOpacity)))
       : 1;
+    const activeBgFit = activeViewConfig.bgFit === 'contain' ? 'contain' : 'cover';
+    const activeBgScale = Number.isFinite(Number(activeViewConfig.bgScale))
+      ? Math.max(50, Math.min(200, Number(activeViewConfig.bgScale))) : 100;
+    const activeBgPosX = Number.isFinite(Number(activeViewConfig.bgPosX))
+      ? Math.max(0, Math.min(100, Number(activeViewConfig.bgPosX))) : 50;
+    const activeBgPosY = Number.isFinite(Number(activeViewConfig.bgPosY))
+      ? Math.max(0, Math.min(100, Number(activeViewConfig.bgPosY))) : 50;
     const activeCardOpacity = Number.isFinite(Number(activeViewConfig.cardOpacity))
       ? Math.max(0, Math.min(1, Number(activeViewConfig.cardOpacity)))
       : GLASS_CARD_OPACITY;
@@ -429,6 +437,43 @@ export class SettingsPage {
               </div>
               <input id="active-thumbnail-scale" type="range" min="10" max="100" step="2" value="${activeThumbnailScale}" class="w-full accent-wabi-primary" />
               <p class="text-xs text-wabi-text-secondary mt-1">依原圖長寬比例縮小或放大，不再強制固定縮圖高度。</p>
+            </div>
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm text-wabi-text-secondary">背景圖顯示方式</span>
+                <div class="flex gap-2">
+                  <button id="active-bg-fit-cover" type="button" class="px-3 py-1.5 rounded-lg border text-xs ${activeBgFit === 'cover' ? 'border-wabi-primary text-wabi-primary font-semibold' : 'border-wabi-border'}">填滿（裁切）</button>
+                  <button id="active-bg-fit-contain" type="button" class="px-3 py-1.5 rounded-lg border text-xs ${activeBgFit === 'contain' ? 'border-wabi-primary text-wabi-primary font-semibold' : 'border-wabi-border'}">完整顯示</button>
+                </div>
+              </div>
+              <div id="active-bg-transform-preview" class="relative rounded-xl overflow-hidden border border-wabi-border ${activeBackgroundImages.length ? '' : 'hidden'}" style="height:180px;">
+                <div id="active-bg-preview-blur" class="absolute inset-0" style="background-image:url('${escapeHtml(activeBackgroundImages[0] || '')}');background-size:cover;background-position:center;filter:blur(18px) saturate(1.15);transform:scale(1.12);"></div>
+                <div id="active-bg-preview-main" class="absolute inset-0" style="background-image:url('${escapeHtml(activeBackgroundImages[0] || '')}');background-repeat:no-repeat;"></div>
+              </div>
+              <div>
+                <div class="flex items-center justify-between text-sm text-wabi-text-secondary mb-1">
+                  <label for="active-bg-scale">背景圖縮放</label>
+                  <span id="active-bg-scale-value">${activeBgScale}%</span>
+                </div>
+                <input id="active-bg-scale" type="range" min="50" max="200" step="5" value="${activeBgScale}" class="w-full accent-wabi-primary" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <div class="flex items-center justify-between text-sm text-wabi-text-secondary mb-1">
+                    <label for="active-bg-pos-x">左右位置</label>
+                    <span id="active-bg-pos-x-value">${activeBgPosX}%</span>
+                  </div>
+                  <input id="active-bg-pos-x" type="range" min="0" max="100" step="5" value="${activeBgPosX}" class="w-full accent-wabi-primary" />
+                </div>
+                <div>
+                  <div class="flex items-center justify-between text-sm text-wabi-text-secondary mb-1">
+                    <label for="active-bg-pos-y">上下位置</label>
+                    <span id="active-bg-pos-y-value">${activeBgPosY}%</span>
+                  </div>
+                  <input id="active-bg-pos-y" type="range" min="0" max="100" step="5" value="${activeBgPosY}" class="w-full accent-wabi-primary" />
+                </div>
+              </div>
+              <p class="text-xs text-wabi-text-secondary">縮小或完整顯示時，露出處以同圖模糊補滿，不露白。調整後記得按儲存設定。</p>
             </div>
             <div class="flex items-center justify-between gap-2">
               <label class="inline-flex items-center gap-2 text-sm">
@@ -874,6 +919,15 @@ export class SettingsPage {
     const deletedCardHeightValue = root.querySelector('#deleted-card-height-value');
     const activeThumbnailScaleInput = root.querySelector('#active-thumbnail-scale');
     const activeThumbnailScaleValue = root.querySelector('#active-thumbnail-scale-value');
+    const activeBgScaleInput = root.querySelector('#active-bg-scale');
+    const activeBgScaleValue = root.querySelector('#active-bg-scale-value');
+    const activeBgPosXInput = root.querySelector('#active-bg-pos-x');
+    const activeBgPosXValue = root.querySelector('#active-bg-pos-x-value');
+    const activeBgPosYInput = root.querySelector('#active-bg-pos-y');
+    const activeBgPosYValue = root.querySelector('#active-bg-pos-y-value');
+    const activeBgFitCoverButton = root.querySelector('#active-bg-fit-cover');
+    const activeBgFitContainButton = root.querySelector('#active-bg-fit-contain');
+    let activeBgFit = this.app.state.settings.viewConfigs?.active?.bgFit === 'contain' ? 'contain' : 'cover';
     const swipeGesturesEnabledInput = root.querySelector('#swipe-gestures-enabled');
     const swipeTriggerDistanceInput = root.querySelector('#swipe-trigger-distance');
     const swipeTriggerDistanceValue = root.querySelector('#swipe-trigger-distance-value');
@@ -997,6 +1051,26 @@ export class SettingsPage {
         activeThumbnailScaleValue.textContent = `${thumbScale}%`;
       }
     };
+    const syncBgTransformPreview = () => {
+      const scale = Math.max(50, Math.min(200, Number(activeBgScaleInput?.value) || 100));
+      const posX = Math.max(0, Math.min(100, Number(activeBgPosXInput?.value) || 0));
+      const posY = Math.max(0, Math.min(100, Number(activeBgPosYInput?.value) || 0));
+      if (activeBgScaleValue) activeBgScaleValue.textContent = `${scale}%`;
+      if (activeBgPosXValue) activeBgPosXValue.textContent = `${posX}%`;
+      if (activeBgPosYValue) activeBgPosYValue.textContent = `${posY}%`;
+      const main = root.querySelector('#active-bg-preview-main');
+      if (main) {
+        const style = getBackgroundLayerStyle({ bgFit: activeBgFit, bgScale: scale, bgPosX: posX, bgPosY: posY });
+        main.style.backgroundSize = style.size;
+        main.style.backgroundPosition = style.position;
+      }
+      const on = ['border-wabi-primary', 'text-wabi-primary', 'font-semibold'];
+      const off = ['border-wabi-border'];
+      activeBgFitCoverButton?.classList.remove(...on, ...off);
+      activeBgFitContainButton?.classList.remove(...on, ...off);
+      activeBgFitCoverButton?.classList.add(...(activeBgFit === 'cover' ? on : off));
+      activeBgFitContainButton?.classList.add(...(activeBgFit === 'contain' ? on : off));
+    };
     const syncSwipeControls = () => {
       const enabled = swipeGesturesEnabledInput?.checked !== false;
       if (swipeTriggerDistanceInput) swipeTriggerDistanceInput.disabled = !enabled;
@@ -1013,6 +1087,7 @@ export class SettingsPage {
     syncCompletedBackgroundControls();
     syncDeletedBackgroundControls();
     syncOpacityLabels();
+    syncBgTransformPreview();
     syncSwipeControls();
     renderActiveBackgroundList();
     renderCompletedBackgroundList();
@@ -1061,6 +1136,10 @@ export class SettingsPage {
         backgroundImages: [...activeBackgroundImages],
         showBackground: activeShowBackgroundInput?.checked !== false,
         bgOpacity: bgOpacityPercent / 100,
+        bgFit: activeBgFit,
+        bgScale: Math.max(50, Math.min(200, Number(activeBgScaleInput?.value) || 100)),
+        bgPosX: Math.max(0, Math.min(100, Number(activeBgPosXInput?.value) || 0)),
+        bgPosY: Math.max(0, Math.min(100, Number(activeBgPosYInput?.value) || 0)),
         cardOpacity: 1 - (cardTransparencyPercent / 100),
         cardHeight,
         thumbnailScale,
@@ -1124,6 +1203,11 @@ export class SettingsPage {
     completedCardHeightInput?.addEventListener('input', syncOpacityLabels);
     deletedCardHeightInput?.addEventListener('input', syncOpacityLabels);
     activeThumbnailScaleInput?.addEventListener('input', syncOpacityLabels);
+    activeBgScaleInput?.addEventListener('input', syncBgTransformPreview);
+    activeBgPosXInput?.addEventListener('input', syncBgTransformPreview);
+    activeBgPosYInput?.addEventListener('input', syncBgTransformPreview);
+    activeBgFitCoverButton?.addEventListener('click', () => { activeBgFit = 'cover'; syncBgTransformPreview(); });
+    activeBgFitContainButton?.addEventListener('click', () => { activeBgFit = 'contain'; syncBgTransformPreview(); });
     swipeGesturesEnabledInput?.addEventListener('change', syncSwipeControls);
     swipeTriggerDistanceInput?.addEventListener('input', syncSwipeControls);
     root.querySelector('#reset-swipe-hint')?.addEventListener('click', () => {

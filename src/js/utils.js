@@ -22,6 +22,13 @@ export const defaultViewConfig = {
   showBackground: true,
   cardOpacity: GLASS_CARD_OPACITY,
   bgOpacity: 1,
+  // v1.7.32: background zoom/position. bgFit 'cover' fills the screen
+  // (may crop); 'contain' shows the whole image. bgScale 50-200 (%),
+  // bgPosX/bgPosY 0-100 (%). Default cover/100/50/50 = previous look.
+  bgFit: 'cover',
+  bgScale: 100,
+  bgPosX: 50,
+  bgPosY: 50,
   cardBgColor: '#ffffff',
   cardBorderColor: '#d7e3f0',
   cardHeight: 0,
@@ -74,6 +81,35 @@ export const BARCODE_FORMATS = [
 
 // Nav entries for 已使用 / 回收桶 only take up space when they hold
 // tickets (v1.6.1). Pure + data-driven so every render can recompute it.
+// v1.7.32: normalize background zoom/position from any stored shape.
+export function normalizeBgTransform(config = {}) {
+  const c = config && typeof config === 'object' ? config : {};
+  const num = (v, min, max, fallback) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+  };
+  return {
+    bgFit: c.bgFit === 'contain' ? 'contain' : 'cover',
+    bgScale: num(c.bgScale, 50, 200, 100),
+    bgPosX: num(c.bgPosX, 0, 100, 50),
+    bgPosY: num(c.bgPosY, 0, 100, 50),
+  };
+}
+
+// CSS background-size/position for the bg layer. cover+100 keeps the
+// exact previous rendering; otherwise width-% sizing preserves the
+// image ratio so the whole picture can be shown, and the blurred
+// under-layer fills whatever area is exposed.
+export function getBackgroundLayerStyle(config = {}) {
+  const { bgFit, bgScale, bgPosX, bgPosY } = normalizeBgTransform(config);
+  const size = bgFit === 'cover' && bgScale === 100
+    ? 'cover'
+    : bgFit === 'contain' && bgScale === 100
+      ? 'contain'
+      : `${bgScale}% auto`;
+  return { size, position: `${bgPosX}% ${bgPosY}%` };
+}
+
 export function getNavVisibility(tasks = []) {
   const list = Array.isArray(tasks) ? tasks : [];
   const completedCount = list.filter((t) => t.completed && !t.isDeleted).length;

@@ -1,4 +1,4 @@
-import { DB_KEYS, defaultSettings, normalizeTicket, normalizeTagKeywordRules, GLASS_CARD_OPACITY, LEGACY_DEFAULT_CARD_OPACITY } from '../utils.js';
+import { DB_KEYS, defaultSettings, normalizeTicket, normalizeTagKeywordRules, normalizeBgTransform, GLASS_CARD_OPACITY, LEGACY_DEFAULT_CARD_OPACITY } from '../utils.js';
 
 export class DataService {
   constructor() {
@@ -44,6 +44,12 @@ export class DataService {
           ? Number(normalizedFallback.bgOpacity)
           : 1,
       cardOpacity,
+      ...normalizeBgTransform({
+        bgFit: normalizedInput.bgFit ?? normalizedFallback.bgFit,
+        bgScale: normalizedInput.bgScale ?? normalizedFallback.bgScale,
+        bgPosX: normalizedInput.bgPosX ?? normalizedFallback.bgPosX,
+        bgPosY: normalizedInput.bgPosY ?? normalizedFallback.bgPosY,
+      }),
       cardBgColor: normalizedInput.cardBgColor || normalizedFallback.cardBgColor || '#ffffff',
       cardBorderColor: normalizedInput.cardBorderColor || normalizedFallback.cardBorderColor || '#d7e3f0',
       cardHeight: Number.isFinite(Number(normalizedInput.cardHeight))

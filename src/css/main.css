@@ -925,6 +925,24 @@ body.keyboard-open #bottom-nav {
   background-repeat: no-repeat;
 }
 
+/* v1.7.32: blurred under-layer fills area exposed when the bg image
+   is zoomed out / shown whole, so no plain white shows through */
+.ticket-view-bg-blur {
+  position: fixed;
+  top: calc(-60px - var(--safe-top));
+  bottom: calc(-60px - var(--safe-bottom));
+  left: 0;
+  right: 0;
+  height: calc(100dvh + 120px + var(--safe-top) + var(--safe-bottom));
+  z-index: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  filter: blur(28px) saturate(1.15);
+  transform: scale(1.12);
+}
+
 .ticket-card-thumbnail {
   display: block;
   max-width: 100%;
