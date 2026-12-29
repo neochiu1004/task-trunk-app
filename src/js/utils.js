@@ -110,6 +110,25 @@ export function getBackgroundLayerStyle(config = {}) {
   return { size, position: `${bgPosX}% ${bgPosY}%` };
 }
 
+// v1.7.35: preview geometry must replicate the real fixed bg layer
+// (100dvh + 120px overscan + safe areas, see .ticket-view-bg-layer),
+// scaled to the preview width. A plain 9/16 preview box has a
+// different aspect than the phone screen + overscan, so width-%
+// sizing cropped differently vertically (preview != actual).
+export function getBgPreviewGeometry({ viewportW, viewportH, previewW, safeTop = 0, safeBottom = 0 } = {}) {
+  const vw = Number(viewportW) || 390;
+  const vh = Number(viewportH) || 844;
+  const pw = Number(previewW) || 220;
+  const st = Math.max(0, Number(safeTop) || 0);
+  const sb = Math.max(0, Number(safeBottom) || 0);
+  const k = pw / vw;
+  return {
+    previewH: vh * k,
+    layerTop: -(60 + st) * k,
+    layerH: (vh + 120 + st + sb) * k,
+  };
+}
+
 export function getNavVisibility(tasks = []) {
   const list = Array.isArray(tasks) ? tasks : [];
   const completedCount = list.filter((t) => t.completed && !t.isDeleted).length;

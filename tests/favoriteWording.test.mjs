@@ -19,9 +19,9 @@ test('favorite wording replaces pin wording in live UI sources', () => {
   assert.ok(tickets.includes('批次最愛'));
 });
 
-test('settings sliders roll values and bg preview is 9:16 portrait', () => {
+test('settings sliders roll values and bg preview replicates real layer geometry', () => {
   const settings = read('src/js/pages/settingsPage.js');
-  assert.ok(settings.includes('aspect-ratio:9/16'));
+  assert.ok(settings.includes('getBgPreviewGeometry'));
   assert.ok(settings.includes('max-width:220px'));
   assert.ok(!settings.includes('height:180px'));
   // 14 slider labels wired through rollSliderValue (+1 definition)

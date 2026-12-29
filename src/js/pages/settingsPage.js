@@ -12,6 +12,7 @@ import {
   showToast,
   validateImportData,
   getBackgroundLayerStyle,
+  getBgPreviewGeometry,
   GLASS_CARD_OPACITY,
 } from '../utils.js';
 import { buildBatchTickets, validateBatchRows } from '../services/batchImportService.js';
@@ -465,9 +466,9 @@ export class SettingsPage {
                   <button id="active-bg-fit-contain" type="button" class="px-3 py-1.5 rounded-lg border text-xs ${activeBgFit === 'contain' ? 'border-wabi-primary text-wabi-primary font-semibold' : 'border-wabi-border'}">完整顯示</button>
                 </div>
               </div>
-              <div id="active-bg-transform-preview" class="relative rounded-xl overflow-hidden border border-wabi-border ${activeBackgroundImages.length ? '' : 'hidden'}" style="aspect-ratio:9/16;width:100%;max-width:220px;margin-inline:auto;">
-                <div id="active-bg-preview-blur" class="absolute inset-0" style="background-image:url('${escapeHtml(activeBackgroundImages[0] || '')}');background-size:cover;background-position:center;filter:blur(18px) saturate(1.15);transform:scale(1.12);"></div>
-                <div id="active-bg-preview-main" class="absolute inset-0" style="background-image:url('${escapeHtml(activeBackgroundImages[0] || '')}');background-repeat:no-repeat;"></div>
+              <div id="active-bg-transform-preview" class="relative rounded-xl overflow-hidden border border-wabi-border ${activeBackgroundImages.length ? '' : 'hidden'}" style="width:100%;max-width:220px;margin-inline:auto;">
+                <div id="active-bg-preview-blur" class="absolute left-0 right-0" style="background-image:url('${escapeHtml(activeBackgroundImages[0] || '')}');background-size:cover;background-position:center;filter:blur(18px) saturate(1.15);transform:scale(1.12);"></div>
+                <div id="active-bg-preview-main" class="absolute left-0 right-0" style="background-image:url('${escapeHtml(activeBackgroundImages[0] || '')}');background-repeat:no-repeat;"></div>
               </div>
               <div>
                 <div class="flex items-center justify-between text-sm text-wabi-text-secondary mb-1">
@@ -1082,6 +1083,25 @@ export class SettingsPage {
         const style = getBackgroundLayerStyle({ bgFit: activeBgFit, bgScale: scale, bgPosX: posX, bgPosY: posY });
         main.style.backgroundSize = style.size;
         main.style.backgroundPosition = style.position;
+      }
+      // v1.7.35: preview replicates real layer geometry (screen aspect
+      // + 120px overscan + safe areas) so crop matches the list page.
+      const previewBox = root.querySelector('#active-bg-transform-preview');
+      if (previewBox && previewBox.clientWidth > 0) {
+        const rootStyle = getComputedStyle(document.documentElement);
+        const geo = getBgPreviewGeometry({
+          viewportW: window.innerWidth,
+          viewportH: window.innerHeight,
+          previewW: previewBox.clientWidth,
+          safeTop: parseFloat(rootStyle.getPropertyValue('--safe-top')) || 0,
+          safeBottom: parseFloat(rootStyle.getPropertyValue('--safe-bottom')) || 0,
+        });
+        previewBox.style.height = `${geo.previewH}px`;
+        for (const layer of [main, root.querySelector('#active-bg-preview-blur')]) {
+          if (!layer) continue;
+          layer.style.top = `${geo.layerTop}px`;
+          layer.style.height = `${geo.layerH}px`;
+        }
       }
       const on = ['border-wabi-primary', 'text-wabi-primary', 'font-semibold'];
       const off = ['border-wabi-border'];
