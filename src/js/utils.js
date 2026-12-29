@@ -52,6 +52,7 @@ export const defaultSettings = {
     { tag: '7-11', keywords: ['7-11', 'eleven'] },
   ],
   localBackupFileName: 'ticket_backup',
+  ticketOrder: [],
 };
 
 export const BARCODE_FORMATS = [

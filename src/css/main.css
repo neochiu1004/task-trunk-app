@@ -1261,3 +1261,36 @@ body {
     font-size: 12px;
   }
 }
+
+/* v1.7.26 UI 動效：dnd 把手 / 拖拽中 / 數字滾動 / 開關回彈 / 複製打勾 */
+.anim-number { font-variant-numeric: tabular-nums; }
+.ticket-drag-handle {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.ticket-card--dragging {
+  opacity: .92;
+  box-shadow: 0 12px 28px rgba(0,0,0,.18);
+  z-index: 30;
+  position: relative;
+  transition: none !important;
+}
+.ticket-card--drag-shift { transition: transform .18s cubic-bezier(.22,1,.36,1); }
+.copy-feedback--done { color: #059669 !important; }
+input[type="checkbox"] {
+  transition: transform .18s cubic-bezier(.34,1.8,.64,1);
+}
+input[type="checkbox"]:active { transform: scale(.82); }
+input[type="checkbox"]:checked { animation: anim-toggle-pop .28s cubic-bezier(.34,1.8,.64,1); }
+@keyframes anim-toggle-pop {
+  0% { transform: scale(.8); }
+  55% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  input[type="checkbox"] { transition: none; animation: none; }
+  .ticket-card--drag-shift { transition: none; }
+}

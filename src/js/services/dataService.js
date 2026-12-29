@@ -112,6 +112,9 @@ export class DataService {
         ? normalizeTagKeywordRules(source.tagKeywordRules)
         : normalizeTagKeywordRules(base.tagKeywordRules),
       localBackupFileName: source.localBackupFileName || base.localBackupFileName || 'ticket_backup',
+      ticketOrder: Array.isArray(source.ticketOrder)
+        ? [...new Set(source.ticketOrder.filter(Boolean).map((item) => String(item)))]
+        : [],
       viewConfigs: {
         active: this.compactViewConfig(sourceViewConfigs.active || {}, baseViewConfigs.active || {}),
         completed: this.compactViewConfig(sourceViewConfigs.completed || {}, baseViewConfigs.completed || {}),

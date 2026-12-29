@@ -7,6 +7,7 @@ import {
   normalizeDateInput,
   GLASS_CARD_OPACITY,
 } from '../utils.js';
+import { animateNumber, captureCardRects, flipCards, sortByCustomOrder, copyWithFeedback } from '../animations.js';
 const APP_VERSION = __APP_VERSION__;
 // bwip-js／qrious 體積大，只在核銷模式真的要畫條碼／QR 時才動態載入（各自拆成獨立 chunk、由 SW 快取），
 // 不要綁進 ticketsPage 主 chunk 拖慢首屏。
@@ -1256,6 +1257,13 @@ export class TicketsPage {
     document.body.appendChild(modal);
     window.addEventListener('keydown', onKeydown);
     renderPreview();
+    if (!enterFrom && shell) {
+      // Motion：票券展開明細，面板由小放大淡入。
+      shell.animate(
+        [{ transform: 'scale(.96) translateY(8px)', opacity: 0 }, { transform: 'scale(1) translateY(0)', opacity: 1 }],
+        { duration: 220, easing: 'cubic-bezier(.22,1,.36,1)' },
+      );
+    }
     if (enterFrom && shell) {
       shell.animate(
         [{ transform: `translate3d(${enterFrom * 100}%, 0, 0)`, opacity: 0 }, { transform: 'translate3d(0, 0, 0)', opacity: 1 }],
@@ -1338,6 +1346,13 @@ export class TicketsPage {
       const serialHtml = gridColumns === 1 && ticket.serial
         ? `<p class="ticket-card-serial text-xs text-wabi-text-secondary font-mono break-all mt-1">序號：${escapeHtml(ticket.serial)}</p>`
         : '';
+      const isCustomSort = this.view === 'active' && this.app.state.ui.sort === 'custom' && !this.app.state.ui.selectionMode;
+      const dragHandleHtml = isCustomSort
+        ? '<button type="button" data-drag-handle="1" class="ticket-drag-handle shrink-0 px-2 py-1 text-slate-400" title="長按拖拽排序" aria-label="長按拖拽排序">⠿</button>'
+        : '';
+      const copySerialButton = ticket.serial
+        ? '<button type="button" data-action="copy-serial" class="min-h-11 px-3 py-2.5 rounded-lg bg-wabi-primary/10 text-wabi-primary text-sm" title="複製票號" aria-label="複製票號"><i class="fa-regular fa-copy"></i></button>'
+        : '';
       const isActiveDuplicate = this.view === 'active' && isDuplicateSerial;
       const originalFrameClass = hasOriginalImage ? 'ticket-card--has-original' : '';
       const duplicateCardClass = isActiveDuplicate ? 'ticket-card--duplicate' : '';
@@ -1394,11 +1409,12 @@ export class TicketsPage {
                 </div>
               </div>
               <div class="flex items-center gap-1">
+                ${dragHandleHtml}
                 ${ticket.pinned && !ticket.completed && !ticket.isDeleted ? '<span class="ticket-card-pin-pill text-[10px] rounded-full px-1.5 py-0.5 bg-amber-100 text-amber-700 whitespace-nowrap" title="置頂票券"><i class="fa-solid fa-thumbtack"></i></span>' : ''}
                 ${hasOriginalImage ? '<span class="ticket-card-original-pill text-[10px] rounded-full px-1.5 py-0.5 bg-sky-100 text-sky-700 whitespace-nowrap"><i class="fa-regular fa-image mr-1"></i>原圖</span>' : ''}
               </div>
             </div>
-            ${this.view === 'completed' || this.view === 'deleted' ? '' : '<div class="ticket-card-actions flex flex-wrap gap-2 mt-2" data-no-swipe="1"><button data-action="edit" class="flex-1 min-h-11 px-5 py-2.5 rounded-lg bg-wabi-primary/10 text-wabi-primary text-sm font-semibold">編輯</button></div>'}
+            ${this.view === 'completed' || this.view === 'deleted' ? '' : `<div class="ticket-card-actions flex flex-wrap gap-2 mt-2" data-no-swipe="1"><button data-action="edit" class="flex-1 min-h-11 px-5 py-2.5 rounded-lg bg-wabi-primary/10 text-wabi-primary text-sm font-semibold">編輯</button>${copySerialButton}</div>`}
           </article>
         `;
       }
@@ -1517,6 +1533,7 @@ export class TicketsPage {
                     <p class="${standardExpiryClass}">${standardExpiryPrefix}${standardExpiryDisplay}</p>
                     ${serialHtml}
                   </div>
+                  ${dragHandleHtml}
                   ${!ticket.completed && !ticket.isDeleted ? `<button data-action="toggle-pin" class="text-sm shrink-0 ${ticket.pinned ? 'text-amber-500' : 'text-slate-300'}" title="置頂">
                     <i class="fa-solid fa-thumbtack"></i>
                   </button>` : ''}
@@ -1535,6 +1552,7 @@ export class TicketsPage {
 
           <div class="ticket-card-actions flex flex-wrap gap-2" data-no-swipe="1">
             ${editButton}
+            ${copySerialButton}
             ${primaryAction}
             ${secondaryAction}
             ${redeemButton}
@@ -1612,6 +1630,11 @@ export class TicketsPage {
         const state = getExpiryState(ticket.expiry, notifyDays);
         expiryRankById.set(ticket.id, urgencyRank[state] ?? urgencyRank.normal);
       });
+    }
+
+    // 自訂順序（dnd 拖拽）：使用者排的順序優先，置頂/緊急度不介入。
+    if (sortType === 'custom' && this.view === 'active') {
+      return sortByCustomOrder(list, this.app.state.settings.ticketOrder);
     }
 
     // 依建立日期排序（最新/最早建立）時完全照建立時間排：
@@ -1719,7 +1742,7 @@ export class TicketsPage {
           <header class="flex items-center justify-between mb-2 gap-3">
             <div class="min-w-0 flex items-baseline gap-2">
               <h1 class="text-xl leading-tight font-black text-wabi-primary truncate tracking-normal">${escapeHtml(this.app.state.settings.appTitle)}</h1>
-              <span class="text-[11px] text-wabi-text-secondary font-semibold shrink-0">${meta.title} · ${currentViewTotal} · v${APP_VERSION}</span>
+              <span class="text-[11px] text-wabi-text-secondary font-semibold shrink-0">${meta.title} · <span class="anim-number" data-anim-count="${currentViewTotal}">${currentViewTotal}</span> · v${APP_VERSION}</span>
             </div>
             <div class="flex items-center gap-1.5 shrink-0 relative">
               <a href="#add" title="新增票券" class="app-add-button hidden md:inline-flex"><i class="fa-solid fa-plus text-xs"></i><span>新增</span></a>
@@ -1777,6 +1800,7 @@ export class TicketsPage {
                   <option value="expiring" ${this.app.state.ui.sort === 'expiring' ? 'selected' : ''}>即將到期</option>
                   <option value="newest" ${this.app.state.ui.sort === 'newest' ? 'selected' : ''}>最新建立</option>
                   <option value="oldest" ${this.app.state.ui.sort === 'oldest' ? 'selected' : ''}>最早建立</option>
+                  <option value="custom" ${this.app.state.ui.sort === 'custom' ? 'selected' : ''}>自訂順序（長按拖拽）</option>
                 `
               }
             </select>
@@ -1833,6 +1857,12 @@ export class TicketsPage {
     `);
 
     this.bindEvents();
+    // NumberFlow：總數/摘要數字滾動到終值（首次顯示由 0 滾入，之後由上次值滾動）。
+    this.app.getRoot().querySelectorAll('[data-anim-count]').forEach((el, i) => {
+      const to = Number(el.dataset.animCount);
+      animateNumber(el, to, { from: this.lastAnimCounts?.[i] ?? 0 });
+      (this.lastAnimCounts ??= [])[i] = to;
+    });
     this.app.syncNavVisibility?.();
     this.syncTopBarSpacer();
     requestAnimationFrame(() => this.syncTopBarSpacer());
@@ -1847,7 +1877,84 @@ export class TicketsPage {
     this.startBackgroundRotation(backgroundImages, showBackground);
   }
 
+  // Motion：分類/排序切換時卡片 FLIP 讓位，不跳版。
+  async renderWithFlip() {
+    const grid = this.app.getRoot().querySelector('#tickets-grid');
+    const before = captureCardRects(grid);
+    await this.render();
+    flipCards(this.app.getRoot().querySelector('#tickets-grid'), before);
+  }
+
+  // dnd kit 手感：把手長按 350ms 啟動拖拽，相鄰卡即時讓位，放下存自訂順序。
+  bindDragHandles(root) {
+    root.querySelectorAll('[data-drag-handle]').forEach((handle) => {
+      handle.addEventListener('pointerdown', (event) => {
+        const card = handle.closest('[data-ticket-id]');
+        const grid = card?.parentElement;
+        if (!card || !grid) return;
+        event.preventDefault();
+        const startX = event.clientX;
+        const startY = event.clientY;
+        let active = false;
+        let lastX = startX;
+        let lastY = startY;
+        const timer = setTimeout(() => {
+          active = true;
+          card.classList.add('ticket-card--dragging');
+          try { handle.setPointerCapture(event.pointerId); } catch { /* noop */ }
+          if (navigator.vibrate) navigator.vibrate(12);
+        }, 350);
+        const move = (ev) => {
+          lastX = ev.clientX; lastY = ev.clientY;
+          if (!active) {
+            if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 10) cleanup();
+            return;
+          }
+          ev.preventDefault();
+          card.style.transform = `translate(${ev.clientX - startX}px, ${ev.clientY - startY}px) scale(1.02)`;
+          // 找指標下方最近的卡，即時換位（FLIP 讓位）。
+          const siblings = [...grid.querySelectorAll('[data-ticket-id]')].filter((el) => el !== card);
+          const target = siblings.find((el) => {
+            const r = el.getBoundingClientRect();
+            return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+          });
+          if (target) {
+            const before = captureCardRects(grid);
+            const cards = [...grid.querySelectorAll('[data-ticket-id]')];
+            const fromIdx = cards.indexOf(card);
+            const toIdx = cards.indexOf(target);
+            if (fromIdx < toIdx) target.after(card); else target.before(card);
+            card.style.transform = `translate(${lastX - startX}px, ${lastY - startY}px) scale(1.02)`;
+            flipCards(grid, before, { duration: 180 });
+          }
+        };
+        const cleanup = () => {
+          clearTimeout(timer);
+          handle.removeEventListener('pointermove', move);
+          handle.removeEventListener('pointerup', up);
+          handle.removeEventListener('pointercancel', up);
+        };
+        const up = async () => {
+          const wasActive = active;
+          cleanup();
+          if (!wasActive) return;
+          card.classList.remove('ticket-card--dragging');
+          card.style.transform = '';
+          const visibleIds = [...grid.querySelectorAll('[data-ticket-id]')].map((el) => el.dataset.ticketId);
+          const rest = (this.app.state.settings.ticketOrder || []).filter((id) => !visibleIds.includes(id));
+          this.app.state.settings = { ...this.app.state.settings, ticketOrder: [...visibleIds, ...rest] };
+          await this.app.persistSettings();
+          showToast('自訂順序已儲存', 'success', 900);
+        };
+        handle.addEventListener('pointermove', move);
+        handle.addEventListener('pointerup', up);
+        handle.addEventListener('pointercancel', up);
+      });
+    });
+  }
+
   bindCardEvents(root) {
+    this.bindDragHandles(root);
     root.querySelectorAll('[data-select]').forEach((box) => {
       box.addEventListener('change', () => {
         const id = box.dataset.select;
@@ -1925,6 +2032,11 @@ export class TicketsPage {
         if (!ticket) return;
 
         const action = btn.dataset.action;
+        if (action === 'copy-serial') {
+          const ok = await copyWithFeedback(btn, ticket.serial || '');
+          showToast(ok ? '票號已複製' : '複製失敗', ok ? 'success' : 'error', 900);
+          return;
+        }
         if (action === 'edit') {
           this.app.state.ui.selectionMode = false;
           this.app.state.ui.selectedIds.clear();
@@ -2094,9 +2206,10 @@ export class TicketsPage {
   }
 
   buildSummaryLineHtml(ctx) {
+    const num = (v) => `<span class="anim-number" data-anim-count="${v}">${v}</span>`;
     const mainText = ctx.hasScope
-      ? `篩選後 ${ctx.ticketsCount} 張（共 ${ctx.currentViewTotal} 張）`
-      : `共 ${ctx.currentViewTotal} 張`;
+      ? `篩選後 ${num(ctx.ticketsCount)} 張（共 ${num(ctx.currentViewTotal)} 張）`
+      : `共 ${num(ctx.currentViewTotal)} 張`;
     return `<span>${mainText} · ${ctx.viewStatusCaption}</span>${ctx.hasScope ? `<span class="app-summary-line-scope">· ${ctx.compactScopeText}</span><button type="button" data-clear-scope="1" class="app-summary-line-clear">清除篩選</button>` : ''}`;
   }
 
@@ -2213,7 +2326,7 @@ export class TicketsPage {
       this.app.state.ui.sort = event.target.value;
       const pruned = pruneSelectionToVisible();
       if (pruned > 0) showToast(`已移除 ${pruned} 張不可見選取`, 'success');
-      this.render();
+      this.renderWithFlip();
     });
 
     const toolbarMenuButton = root.querySelector('#toggle-toolbar-menu');
@@ -2385,7 +2498,7 @@ export class TicketsPage {
       this.app.state.ui.activeTags = selectedValue ? [selectedValue] : [];
       const pruned = pruneSelectionToVisible();
       if (pruned > 0) showToast(`已移除 ${pruned} 張不可見選取`, 'success');
-      this.render();
+      this.renderWithFlip();
     }));
 
     root.querySelector('#ticket-tag-filter')?.addEventListener('change', (event) => {
@@ -2393,14 +2506,14 @@ export class TicketsPage {
       this.app.state.ui.activeTags = selectedValue ? [selectedValue] : [];
       const pruned = pruneSelectionToVisible();
       if (pruned > 0) showToast(`已移除 ${pruned} 張不可見選取`, 'success');
-      this.render();
+      this.renderWithFlip();
     });
 
     root.querySelector('[data-tag-clear]')?.addEventListener('click', () => {
       this.app.state.ui.activeTags = [];
       const pruned = pruneSelectionToVisible();
       if (pruned > 0) showToast(`已移除 ${pruned} 張不可見選取`, 'success');
-      this.render();
+      this.renderWithFlip();
     });
 
     root.querySelector('#keep-selection-mode')?.addEventListener('change', (event) => {
