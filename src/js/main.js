@@ -335,7 +335,28 @@ class TicketTrunkJijunApp {
   }
 }
 
+
+function bindChromeHandles() {
+  const root = document.documentElement;
+  const bind = (id, key, openClass, hiddenClass) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    const sync = () => btn.setAttribute('aria-expanded', root.classList.contains(openClass) ? 'true' : 'false');
+    sync();
+    btn.addEventListener('click', () => {
+      const open = !root.classList.contains(openClass);
+      root.classList.toggle(openClass, open);
+      root.classList.toggle(hiddenClass, !open);
+      try { localStorage.setItem(key, open ? 'open' : 'hidden'); } catch {}
+      sync();
+    });
+  };
+  bind('chrome-top-handle', 'tasktrunk.chromeTop', 'chrome-top-open', 'chrome-top-hidden');
+  bind('chrome-bottom-handle', 'tasktrunk.chromeBottom', 'chrome-bottom-open', 'chrome-bottom-hidden');
+}
+
 window.addEventListener('DOMContentLoaded', async () => {
+  bindChromeHandles();
   const app = new TicketTrunkJijunApp();
   window.app = app;
   try {

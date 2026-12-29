@@ -19,6 +19,7 @@
   <link rel="shortcut icon" href="/qingsong-logo.svg">
 
   <link rel="stylesheet" href="/src/css/main.css">
+  <script>try{document.documentElement.classList.add(localStorage.getItem('tasktrunk.chromeTop')==='open'?'chrome-top-open':'chrome-top-hidden',localStorage.getItem('tasktrunk.chromeBottom')==='open'?'chrome-bottom-open':'chrome-bottom-hidden')}catch(e){document.documentElement.classList.add('chrome-top-hidden','chrome-bottom-hidden')}</script>
 </head>
 <body class="font-display bg-wabi-bg text-wabi-text-primary">
   <div id="app-container" class="relative min-h-screen w-full md:pl-64"></div>
@@ -56,6 +57,9 @@
       <span class="mt-1">&copy; 2026 Task Trunk</span>
     </div>
   </nav>
+
+  <button type="button" id="chrome-top-handle" class="chrome-handle chrome-handle--top" aria-label="展開或收起上方工具列" aria-expanded="false"><span></span></button>
+  <button type="button" id="chrome-bottom-handle" class="chrome-handle chrome-handle--bottom" aria-label="展開或收起下方導覽列" aria-expanded="false"><span></span></button>
 
   <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 bg-wabi-primary text-white px-6 py-3 rounded-lg shadow-lg opacity-0 transition-all duration-300 z-50 pointer-events-none">
     <span id="toast-message"></span>
