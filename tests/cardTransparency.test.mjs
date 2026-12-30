@@ -33,7 +33,7 @@ test('JS 版 .ticket-card 不含任何 backdrop-filter（去毛玻璃）', () =>
 test('JS 版卡片背景 alpha 直接由 cardOpacity 決定（hexToRgba）', () => {
   const page = read('src/js/pages/ticketsPage.js');
   const matches = page.match(/hexToRgba\(cardBgColor, cardOpacity\)/g) || [];
-  assert.equal(matches.length, 3, '三處卡片樣式（一般/ultra/名稱清單）都應以 cardOpacity 作為背景 alpha');
+  assert.equal(matches.length, 4, '四處卡片樣式（一般/ultra/名稱列/分區磚）都應以 cardOpacity 作為背景 alpha');
   assert.ok(!page.includes('backdrop-filter'), 'ticketsPage.js 不應再注入任何 backdrop-filter');
 });
 

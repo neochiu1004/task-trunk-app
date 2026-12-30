@@ -153,6 +153,8 @@ export class TicketsPage {
     this.collapsedIds = this.loadCollapsedIds();
     this.nameExpandedIds = this.loadNameExpandedIds();
     this.cardFormat = 'standard';
+    try { this.openSection = window.localStorage?.getItem('wallet_name_section_v1') || null; }
+    catch { this.openSection = null; }
   }
 
   loadNameExpandedIds() {
@@ -1302,6 +1304,61 @@ export class TicketsPage {
     }
   }
 
+  // 名稱清單（v1.7.38）：依標籤分區，一排兩個方塊磚；點磚展開整排寬
+  // 列出該分區名稱列（手風琴同時只開一個），再點名稱展開完整卡。
+  buildNameSections(tickets, options = {}) {
+    if (!tickets.length) return this.buildCards(tickets, options);
+    const UNTAGGED = '__untagged__';
+    const groups = new Map();
+    tickets.forEach((ticket) => {
+      const tags = (ticket.tags || []).filter(Boolean);
+      const keys = tags.length ? tags : [UNTAGGED];
+      keys.forEach((key) => {
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(ticket);
+      });
+    });
+    const quickTags = this.app.state.settings.quickTags || [];
+    const keys = [...groups.keys()].sort((a, b) => {
+      if (a === UNTAGGED) return 1;
+      if (b === UNTAGGED) return -1;
+      const ia = quickTags.indexOf(a);
+      const ib = quickTags.indexOf(b);
+      if (ia !== -1 || ib !== -1) return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+      return a.localeCompare(b, 'zh-Hant');
+    });
+    const cardBgColor = options.cardBgColor || '#ffffff';
+    const cardBorderColor = options.cardBorderColor || '#e3e3e3';
+    const cardOpacity = Number.isFinite(options.cardOpacity) ? options.cardOpacity : 0.73;
+    const tileStyle = `style="background-color: ${hexToRgba(cardBgColor, cardOpacity)}; border-color: ${hexToRgba(cardBorderColor, 0.55)};"`;
+    return keys.map((key) => {
+      const list = groups.get(key);
+      const label = key === UNTAGGED ? '未分類' : key;
+      const isOpen = this.openSection === key;
+      if (!isOpen) {
+        return `
+          <article class="name-section-tile rounded-2xl border px-3.5 py-3 shadow-sm" data-section-id="${escapeHtml(key)}" data-section-toggle="${escapeHtml(key)}" role="button" tabindex="0" aria-expanded="false" ${tileStyle}>
+            <div class="text-sm font-semibold text-wabi-text-secondary truncate">${escapeHtml(label)}</div>
+            <div class="mt-1 text-[26px] leading-none font-bold text-wabi-primary">${list.length}<span class="ml-1 text-sm font-medium text-wabi-text-secondary">張</span></div>
+            <div class="mt-2 text-[13px] font-semibold text-wabi-accent-strong">展開 <i class="fa-solid fa-chevron-down text-[10px]"></i></div>
+          </article>
+        `;
+      }
+      return `
+        <article class="name-section name-section--open col-span-2 rounded-2xl border px-3 py-3 shadow-sm" data-section-id="${escapeHtml(key)}" ${tileStyle}>
+          <div class="flex items-center gap-2 px-0.5 pb-2 cursor-pointer" data-section-toggle="${escapeHtml(key)}" role="button" tabindex="0" aria-expanded="true">
+            <span class="text-[15px] font-bold text-wabi-primary truncate">${escapeHtml(label)}</span>
+            <span class="text-sm text-wabi-text-secondary">${list.length} 張</span>
+            <span class="ml-auto text-[13px] font-semibold text-wabi-accent-strong shrink-0">收合 <i class="fa-solid fa-chevron-up text-[10px]"></i></span>
+          </div>
+          <div class="flex flex-col gap-2">
+            ${this.buildCards(list, options)}
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
   buildCards(tickets, options = {}) {
     const showThumbnail = options.showThumbnail !== false;
     const compactGrid = !!options.compactGrid;
@@ -1909,7 +1966,9 @@ export class TicketsPage {
           </div>
         ` : ''}
 
-        ${this.view === 'deleted' ? `<div id="tickets-grid" class="flex flex-col gap-2">${this.buildDeletedList(tickets)}</div>` : `<div id="tickets-grid" class="${ticketGridClass} ${ultraCompactCard ? 'ticket-grid--ultra' : ''}">${this.buildCards(tickets, { showThumbnail, compactGrid: cardFormat === 'name' ? false : compactGrid, ultraCompactCard, cardFormat, gridColumns: cardFormat === 'name' ? 1 : gridColumns, cardOpacity, cardHeight, thumbnailScale, cardBgColor, cardBorderColor })}</div>`}
+        ${this.view === 'deleted' ? `<div id="tickets-grid" class="flex flex-col gap-2">${this.buildDeletedList(tickets)}</div>` : `<div id="tickets-grid" class="${ticketGridClass} ${ultraCompactCard ? 'ticket-grid--ultra' : ''}">${cardFormat === 'name'
+          ? this.buildNameSections(tickets, { showThumbnail, compactGrid: false, ultraCompactCard, cardFormat, gridColumns: 1, cardOpacity, cardHeight, thumbnailScale, cardBgColor, cardBorderColor })
+          : this.buildCards(tickets, { showThumbnail, compactGrid, ultraCompactCard, cardFormat, gridColumns, cardOpacity, cardHeight, thumbnailScale, cardBgColor, cardBorderColor })}</div>`}
       </section>
     `);
 
@@ -2012,6 +2071,61 @@ export class TicketsPage {
 
   bindCardEvents(root) {
     this.bindDragHandles(root);
+    root.querySelectorAll('[data-section-toggle]').forEach((el) => {
+      el.addEventListener('click', async (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const key = el.dataset.sectionToggle;
+        const grid = root.querySelector('#tickets-grid');
+        const beforeRects = new Map();
+        grid?.querySelectorAll('[data-section-id]').forEach((tile) => {
+          beforeRects.set(tile.dataset.sectionId, tile.getBoundingClientRect());
+        });
+        const opening = this.openSection !== key;
+        const beforeHeight = beforeRects.get(key)?.height || 0;
+        this.openSection = opening ? key : null;
+        try {
+          if (this.openSection) window.localStorage?.setItem('wallet_name_section_v1', this.openSection);
+          else window.localStorage?.removeItem('wallet_name_section_v1');
+        } catch {}
+        await this.render();
+        if (prefersReducedMotion()) return;
+        const newGrid = root.querySelector('#tickets-grid');
+        const viewH = window.innerHeight;
+        newGrid?.querySelectorAll('[data-section-id]').forEach((tile) => {
+          const before = beforeRects.get(tile.dataset.sectionId);
+          const after = tile.getBoundingClientRect();
+          if (after.bottom < -240 || after.top > viewH + 240) return;
+          if (tile.dataset.sectionId === key && opening && beforeHeight) {
+            tile.style.overflow = 'hidden';
+            tile.style.boxShadow = 'none';
+            const grow = tile.animate(
+              [
+                { height: `${beforeHeight}px`, opacity: 0.7 },
+                { height: `${after.height}px`, opacity: 1 },
+              ],
+              { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' },
+            );
+            grow.finished.catch(() => {}).finally(() => {
+              tile.style.overflow = '';
+              tile.style.boxShadow = '';
+            });
+            return;
+          }
+          if (!before) return;
+          const dx = before.left - after.left;
+          const dy = before.top - after.top;
+          if (dx || dy) {
+            tile.style.willChange = 'transform';
+            const anim = tile.animate(
+              [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
+              { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' },
+            );
+            anim.finished.catch(() => {}).finally(() => { tile.style.willChange = ''; });
+          }
+        });
+      });
+    });
     root.querySelectorAll('[data-select]').forEach((box) => {
       box.addEventListener('change', () => {
         const id = box.dataset.select;
@@ -2044,6 +2158,11 @@ export class TicketsPage {
         }
         const ticketId = card.dataset.ticketId;
         if (!ticketId) return;
+
+        if (card.classList.contains('ticket-card--name-row') && !this.app.state.ui.selectionMode) {
+          card.querySelector('[data-action="toggle-collapse"]')?.click();
+          return;
+        }
 
         if (this.app.state.ui.selectionMode) {
           toggleCardSelection(ticketId);
@@ -2172,12 +2291,13 @@ export class TicketsPage {
             const siblingRow = grid?.querySelector('.ticket-card--name-row');
             const rowHeight = siblingRow ? siblingRow.getBoundingClientRect().height : 52;
             article.style.overflow = 'hidden';
+            article.style.boxShadow = 'none';
             const shrink = article.animate(
               [
                 { height: `${beforeHeight}px`, opacity: 1 },
                 { height: `${rowHeight}px`, opacity: 0.75 },
               ],
-              { duration: 320, easing: motionEasing },
+              { duration: 280, easing: motionEasing },
             );
             try { await shrink.finished; } catch {}
           }
@@ -2190,7 +2310,7 @@ export class TicketsPage {
           }
           await this.render();
           const newGrid = root.querySelector('#tickets-grid');
-          flipCards(newGrid, beforeRects, { duration: isNameFormat ? 420 : 360 });
+          flipCards(newGrid, beforeRects, { duration: isNameFormat ? 320 : 360 });
           if (expanding && !prefersReducedMotion()) {
             const newCard = [...(newGrid?.querySelectorAll('[data-ticket-id]') || [])]
               .find((el) => el.dataset.ticketId === ticketId);
@@ -2198,14 +2318,18 @@ export class TicketsPage {
               // 展開：高度從名稱列形變到完整卡，內容淡入。
               const fullHeight = newCard.getBoundingClientRect().height;
               newCard.style.overflow = 'hidden';
+              newCard.style.boxShadow = 'none';
               const grow = newCard.animate(
                 [
                   { height: `${beforeHeight}px`, opacity: 0.6 },
                   { height: `${fullHeight}px`, opacity: 1 },
                 ],
-                { duration: 420, easing: motionEasing },
+                { duration: 320, easing: motionEasing },
               );
-              grow.finished.catch(() => {}).finally(() => { newCard.style.overflow = ''; });
+              grow.finished.catch(() => {}).finally(() => {
+                newCard.style.overflow = '';
+                newCard.style.boxShadow = '';
+              });
             } else {
               newCard?.animate(
                 [{ opacity: 0.55, transform: 'scale(.985)' }, { opacity: 1, transform: 'scale(1)' }],
@@ -2327,7 +2451,7 @@ export class TicketsPage {
           : 'grid gap-1.5';
     }
     if (cardFormat === 'name') {
-      ticketGridClass = 'flex flex-col gap-2';
+      ticketGridClass = 'grid grid-cols-2 gap-2 items-start';
     }
     return { gridColumns, showThumbnail, compactGrid, ultraCompactCard, cardFormat, cardOpacity, cardHeight, thumbnailScale, cardBgColor, cardBorderColor, ticketGridClass };
   }
@@ -2403,9 +2527,9 @@ export class TicketsPage {
       grid.innerHTML = this.buildDeletedList(tickets);
     } else {
       grid.className = `${opts.ticketGridClass} ${opts.ultraCompactCard ? 'ticket-grid--ultra' : ''}`;
-      grid.innerHTML = this.buildCards(tickets, opts.cardFormat === 'name'
-        ? { ...opts, compactGrid: false, gridColumns: 1 }
-        : opts);
+      grid.innerHTML = opts.cardFormat === 'name'
+        ? this.buildNameSections(tickets, { ...opts, compactGrid: false, gridColumns: 1 })
+        : this.buildCards(tickets, opts);
     }
     const summary = root.querySelector('#tickets-summary-line');
     if (summary) summary.innerHTML = this.buildSummaryLineHtml(this.getSummaryContext(tickets));

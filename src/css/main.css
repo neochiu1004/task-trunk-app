@@ -1375,3 +1375,8 @@ html.view-mode-bg #tickets-grid,
 html.view-mode-bg .batch-actions { display: none !important; }
 /* v1.7.36: name-list card format — name-only row, tap expands full card. */
 .ticket-card--name-row { cursor: pointer; }
+
+/* v1.7.38: name-list tag section tiles (2 per row, accordion). */
+.name-section-tile { cursor: pointer; min-height: 104px; -webkit-tap-highlight-color: transparent; }
+.name-section-tile:active { transform: scale(.985); }
+.text-wabi-accent-strong { color: #0b5ed7; }

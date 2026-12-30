@@ -64,8 +64,12 @@ export function captureCardRects(container) {
 
 export function flipCards(container, beforeRects, { duration = 320 } = {}) {
   if (!container || !beforeRects?.size || prefersReducedMotion()) return;
+  const viewH = typeof window !== 'undefined' ? window.innerHeight : 0;
   container.querySelectorAll('[data-ticket-id]').forEach((el) => {
     const before = beforeRects.get(el.dataset.ticketId);
+    const after = el.getBoundingClientRect();
+    // 只讓位畫面內（±240px）卡片，畫面外直接到位，避免卡頓。
+    if (viewH && (after.bottom < -240 || after.top > viewH + 240)) return;
     if (!before) {
       el.animate(
         [{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'scale(1)' }],
@@ -73,14 +77,15 @@ export function flipCards(container, beforeRects, { duration = 320 } = {}) {
       );
       return;
     }
-    const after = el.getBoundingClientRect();
     const dx = before.left - after.left;
     const dy = before.top - after.top;
     if (dx || dy) {
-      el.animate(
+      el.style.willChange = 'transform';
+      const anim = el.animate(
         [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
         { duration, easing: 'cubic-bezier(.22,1,.36,1)' },
       );
+      anim.finished.catch(() => {}).finally(() => { el.style.willChange = ''; });
     }
   });
 }
