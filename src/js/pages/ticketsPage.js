@@ -2113,11 +2113,11 @@ export class TicketsPage {
           else window.localStorage?.removeItem('wallet_name_section_v1');
         } catch {}
         if (opening) {
-          // 開分區一律先顯示名稱列，不沿用舊的展開狀態。
+          // 開分區後該分區全部卡片直接展開（哥指定），點名稱可個別收合。
           this.filterTickets().forEach((t) => {
             const tags = (t.tags || []).filter(Boolean);
             const inSection = key === '__untagged__' ? !tags.length : tags.includes(key);
-            if (inSection) this.nameExpandedIds.delete(t.id);
+            if (inSection) this.nameExpandedIds.add(t.id);
           });
           this.saveNameExpandedIds();
         }
