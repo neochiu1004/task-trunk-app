@@ -2157,13 +2157,30 @@ export class TicketsPage {
 
         if (action === 'toggle-collapse') {
           // UI 01 卡片收合（獨立於最愛）：只留標題列，相鄰卡 FLIP 讓位。
-          // 名稱清單格式：預設只顯示名稱，展開集合獨立記住。
+          // 名稱清單格式：預設只顯示名稱，展開集合獨立記住；排列與特效
+          // 照 Motion layout：卡片高度形變（spring easing）＋相鄰卡讓位。
           const grid = article.parentElement;
           const beforeRects = captureCardRects(grid);
           const isNameFormat = this.cardFormat === 'name';
           const expanding = isNameFormat
             ? !this.nameExpandedIds.has(ticketId)
             : this.collapsedIds.has(ticketId);
+          const motionEasing = 'cubic-bezier(.22,1,.36,1)';
+          const beforeHeight = article.getBoundingClientRect().height;
+          if (isNameFormat && !expanding && !prefersReducedMotion()) {
+            // 收合：先把完整卡高度形變回名稱列高度，再換版面讓位。
+            const siblingRow = grid?.querySelector('.ticket-card--name-row');
+            const rowHeight = siblingRow ? siblingRow.getBoundingClientRect().height : 52;
+            article.style.overflow = 'hidden';
+            const shrink = article.animate(
+              [
+                { height: `${beforeHeight}px`, opacity: 1 },
+                { height: `${rowHeight}px`, opacity: 0.75 },
+              ],
+              { duration: 320, easing: motionEasing },
+            );
+            try { await shrink.finished; } catch {}
+          }
           if (isNameFormat) {
             this.nameExpandedIds = toggleCollapsedId(this.nameExpandedIds, ticketId);
             this.saveNameExpandedIds();
@@ -2173,14 +2190,28 @@ export class TicketsPage {
           }
           await this.render();
           const newGrid = root.querySelector('#tickets-grid');
-          flipCards(newGrid, beforeRects, { duration: 360 });
+          flipCards(newGrid, beforeRects, { duration: isNameFormat ? 420 : 360 });
           if (expanding && !prefersReducedMotion()) {
             const newCard = [...(newGrid?.querySelectorAll('[data-ticket-id]') || [])]
               .find((el) => el.dataset.ticketId === ticketId);
-            newCard?.animate(
-              [{ opacity: 0.55, transform: 'scale(.985)' }, { opacity: 1, transform: 'scale(1)' }],
-              { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)' },
-            );
+            if (newCard && isNameFormat) {
+              // 展開：高度從名稱列形變到完整卡，內容淡入。
+              const fullHeight = newCard.getBoundingClientRect().height;
+              newCard.style.overflow = 'hidden';
+              const grow = newCard.animate(
+                [
+                  { height: `${beforeHeight}px`, opacity: 0.6 },
+                  { height: `${fullHeight}px`, opacity: 1 },
+                ],
+                { duration: 420, easing: motionEasing },
+              );
+              grow.finished.catch(() => {}).finally(() => { newCard.style.overflow = ''; });
+            } else {
+              newCard?.animate(
+                [{ opacity: 0.55, transform: 'scale(.985)' }, { opacity: 1, transform: 'scale(1)' }],
+                { duration: 300, easing: motionEasing },
+              );
+            }
           }
           return;
         }
