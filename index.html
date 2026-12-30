@@ -19,7 +19,7 @@
   <link rel="shortcut icon" href="/qingsong-logo.svg">
 
   <link rel="stylesheet" href="/src/css/main.css">
-  <script>try{document.documentElement.classList.add(localStorage.getItem('tasktrunk.chromeTop')==='open'?'chrome-top-open':'chrome-top-hidden',localStorage.getItem('tasktrunk.chromeBottom')==='open'?'chrome-bottom-open':'chrome-bottom-hidden')}catch(e){document.documentElement.classList.add('chrome-top-hidden','chrome-bottom-hidden')}</script>
+  <script>try{var d=document.documentElement.classList;d.add('chrome-top-open','chrome-bottom-hidden');var m=localStorage.getItem('tasktrunk.viewMode');if(m==='cards'||m==='bg')d.add('view-mode-'+m)}catch(e){document.documentElement.classList.add('chrome-top-open','chrome-bottom-hidden')}</script>
 </head>
 <body class="font-display bg-wabi-bg text-wabi-text-primary">
   <div id="app-container" class="relative min-h-screen w-full md:pl-64"></div>

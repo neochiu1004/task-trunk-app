@@ -29,6 +29,7 @@ const COMPLETED_FILTER_TAG = '__completed__';
 const NO_SERIAL_FILTER_TAG = '__no_serial__';
 const SWIPE_HINT_STORAGE_KEY = 'wallet_swipe_hint_seen_v1';
 const COLLAPSED_CARDS_STORAGE_KEY = 'wallet_collapsed_cards_v1';
+const NAME_EXPANDED_STORAGE_KEY = 'wallet_name_expanded_v1';
 let swipeHintShownInSession = false;
 
 function parseExpiryToTime(expiry) {
@@ -150,6 +151,18 @@ export class TicketsPage {
     this.continueBatchHintTimer = null;
     this.searchIsComposing = false;
     this.collapsedIds = this.loadCollapsedIds();
+    this.nameExpandedIds = this.loadNameExpandedIds();
+    this.cardFormat = 'standard';
+  }
+
+  loadNameExpandedIds() {
+    try { return parseCollapsedIds(window.localStorage?.getItem(NAME_EXPANDED_STORAGE_KEY)); }
+    catch { return new Set(); }
+  }
+
+  saveNameExpandedIds() {
+    try { window.localStorage?.setItem(NAME_EXPANDED_STORAGE_KEY, JSON.stringify([...this.nameExpandedIds])); }
+    catch { /* ignore storage errors */ }
   }
 
   loadCollapsedIds() {
@@ -1293,6 +1306,9 @@ export class TicketsPage {
     const showThumbnail = options.showThumbnail !== false;
     const compactGrid = !!options.compactGrid;
     const ultraCompactCard = !!options.ultraCompactCard;
+    const cardFormat = ['standard', 'ultra', 'name'].includes(options.cardFormat)
+      ? options.cardFormat
+      : (ultraCompactCard ? 'ultra' : 'standard');
     const gridColumns = [1, 2, 3].includes(Number(options.gridColumns)) ? Number(options.gridColumns) : 2;
     const hideTagAndSerial = gridColumns === 3;
     const cardOpacity = clamp(options.cardOpacity, 0, 1, GLASS_CARD_OPACITY);
@@ -1379,9 +1395,23 @@ export class TicketsPage {
       const favoriteBtnHtml = !ticket.completed && !ticket.isDeleted
         ? `<button type="button" data-action="toggle-pin" class="ticket-favorite-btn${fav ? ' ticket-favorite-btn--active' : ''} text-sm shrink-0" title="${fav ? '取消最愛' : '設為最愛'}" aria-label="${fav ? '取消最愛' : '設為最愛'}" aria-pressed="${fav}"><i class="${fav ? 'fa-solid' : 'fa-regular'} fa-heart"></i></button>`
         : '';
-      const isCollapsed = this.collapsedIds.has(ticket.id);
+      const isNameFormat = cardFormat === 'name';
+      const isCollapsed = isNameFormat ? !this.nameExpandedIds.has(ticket.id) : this.collapsedIds.has(ticket.id);
       const collapseBtnHtml = `<button type="button" data-action="toggle-collapse" class="ticket-collapse-btn shrink-0" title="${isCollapsed ? '展開卡片' : '收合卡片'}" aria-label="${isCollapsed ? '展開卡片' : '收合卡片'}" aria-expanded="${!isCollapsed}"><i class="fa-solid fa-chevron-down"></i></button>`;
       const collapsedClass = isCollapsed ? ' ticket-card--collapsed' : '';
+      if (isNameFormat && isCollapsed) {
+        const nameRowStyle = `style="background-color: ${hexToRgba(cardBgColor, cardOpacity)}; border-color: ${hexToRgba(cardBorderColor, 0.55)};${isCardFullyTransparent ? ' box-shadow: none;' : ''}"`;
+        return `
+          <article class="ticket-card ticket-card--name-row${collapsedClass} ${originalFrameClass} ${duplicateCardClass} ${redeemedCardClass} ${selectedVisual ? 'ticket-card--selected' : ''} rounded-2xl border px-3 py-2.5 shadow-sm" data-ticket-id="${ticket.id}" ${selectionA11yAttrs} ${nameRowStyle}>
+            <div class="flex items-center gap-2 min-w-0">
+              ${this.app.state.ui.selectionMode ? `<input type="checkbox" data-select="${ticket.id}" ${selected ? 'checked' : ''} class="h-4 w-4 shrink-0">` : ''}
+              <h3 data-action="toggle-collapse" title="展開卡片" class="ticket-card-title--toggle font-semibold text-wabi-primary text-[15px] leading-snug truncate flex-1 min-w-0">${escapeHtml(ticket.productName || '未命名票券')}</h3>
+              ${dragHandleHtml}
+              ${collapseBtnHtml}
+            </div>
+          </article>
+        `;
+      }
       if (ultraCompactCard) {
         const compactPaddingClass = compactGrid ? 'px-2.5 py-1.5' : 'px-3 py-2';
         const cardStyle = `style="background-color: ${hexToRgba(cardBgColor, cardOpacity)}; border-color: ${hexToRgba(cardBorderColor, 0.55)};${isCardFullyTransparent ? ' box-shadow: none;' : ''}${cardHeight > 0 ? ` min-height: ${cardHeight}px;` : ''}"`;
@@ -1694,7 +1724,8 @@ export class TicketsPage {
     // All ticket views share one layout configuration. This keeps the
     // active, completed, and recycle-bin screens visually consistent.
     const viewConfig = this.app.state.settings.viewConfigs?.active || {};
-    const { gridColumns, showThumbnail, compactGrid, ultraCompactCard, cardOpacity, cardHeight, thumbnailScale, cardBgColor, cardBorderColor, ticketGridClass } = this.getCardRenderOptions();
+    const { gridColumns, showThumbnail, compactGrid, ultraCompactCard, cardFormat, cardOpacity, cardHeight, thumbnailScale, cardBgColor, cardBorderColor, ticketGridClass } = this.getCardRenderOptions();
+    this.cardFormat = cardFormat;
     const backgroundImage = viewConfig.backgroundImage || '';
     const backgroundImages = Array.isArray(viewConfig.backgroundImages)
       ? viewConfig.backgroundImages.filter(Boolean)
@@ -1769,6 +1800,7 @@ export class TicketsPage {
               <h1 class="text-xl leading-tight font-black text-wabi-primary truncate tracking-normal">${escapeHtml(this.app.state.settings.appTitle)}</h1>
               <span class="text-[11px] text-wabi-text-secondary font-semibold shrink-0">${meta.title} · <span class="anim-number" data-anim-count="${currentViewTotal}">${currentViewTotal}</span> · v${APP_VERSION}</span>
             </div>
+            <button type="button" id="view-mode-cycle" class="flex-1 self-stretch min-w-[40px]" title="切換顯示模式（卡片與背景／只有卡片／只有背景）" aria-label="切換顯示模式"></button>
             <div class="flex items-center gap-1.5 shrink-0 relative">
               <a href="#add" title="新增票券" class="app-add-button hidden md:inline-flex"><i class="fa-solid fa-plus text-xs"></i><span>新增</span></a>
               <button id="toggle-toolbar-menu" aria-expanded="false" title="更多功能" class="app-icon-button"><i class="fa-solid fa-ellipsis"></i></button>
@@ -1779,8 +1811,8 @@ export class TicketsPage {
                 <button id="toggle-selection-btn" aria-pressed="${this.app.state.ui.selectionMode ? 'true' : 'false'}" title="${this.app.state.ui.selectionMode ? '取消多選' : '開啟多選'}" class="w-full px-3 py-2 rounded-lg text-left text-sm bg-white hover:bg-slate-50 border border-transparent">
                   <i class="fa-solid ${this.app.state.ui.selectionMode ? 'fa-check-double' : 'fa-rectangle-list'} mr-2 text-xs"></i>${this.app.state.ui.selectionMode ? '取消多選' : '多選模式'}
                 </button>
-                <button id="toggle-ultra-compact-btn" title="${ultraCompactCard ? '切換標準卡片' : '切換超精簡卡片'}" class="w-full px-3 py-2 rounded-lg text-left text-sm bg-white hover:bg-slate-50 border border-transparent">
-                  <i class="fa-solid ${ultraCompactCard ? 'fa-expand' : 'fa-compress'} mr-2 text-xs"></i>${ultraCompactCard ? '標準卡片' : '超精簡卡片'}
+                <button id="toggle-ultra-compact-btn" title="切換卡片格式（標準／超精簡／名稱清單）" class="w-full px-3 py-2 rounded-lg text-left text-sm bg-white hover:bg-slate-50 border border-transparent">
+                  <i class="fa-solid fa-layer-group mr-2 text-xs"></i>卡片格式：${cardFormat === 'name' ? '名稱清單' : cardFormat === 'ultra' ? '超精簡' : '標準'}
                 </button>
                 <a href="#completed" title="管理已核銷票券" class="w-full block px-3 py-2 rounded-lg text-left text-sm bg-white hover:bg-slate-50 border border-transparent ${completedTotalCount > 0 ? '' : 'text-slate-400'}">
                   <i class="fa-solid fa-circle-check mr-2 text-xs"></i>已使用票券${completedTotalCount > 0 ? `（${completedTotalCount}）` : ''}
@@ -1877,7 +1909,7 @@ export class TicketsPage {
           </div>
         ` : ''}
 
-        ${this.view === 'deleted' ? `<div id="tickets-grid" class="flex flex-col gap-2">${this.buildDeletedList(tickets)}</div>` : `<div id="tickets-grid" class="${ticketGridClass} ${ultraCompactCard ? 'ticket-grid--ultra' : ''}">${this.buildCards(tickets, { showThumbnail, compactGrid, ultraCompactCard, gridColumns, cardOpacity, cardHeight, thumbnailScale, cardBgColor, cardBorderColor })}</div>`}
+        ${this.view === 'deleted' ? `<div id="tickets-grid" class="flex flex-col gap-2">${this.buildDeletedList(tickets)}</div>` : `<div id="tickets-grid" class="${ticketGridClass} ${ultraCompactCard ? 'ticket-grid--ultra' : ''}">${this.buildCards(tickets, { showThumbnail, compactGrid: cardFormat === 'name' ? false : compactGrid, ultraCompactCard, cardFormat, gridColumns: cardFormat === 'name' ? 1 : gridColumns, cardOpacity, cardHeight, thumbnailScale, cardBgColor, cardBorderColor })}</div>`}
       </section>
     `);
 
@@ -2125,11 +2157,20 @@ export class TicketsPage {
 
         if (action === 'toggle-collapse') {
           // UI 01 卡片收合（獨立於最愛）：只留標題列，相鄰卡 FLIP 讓位。
+          // 名稱清單格式：預設只顯示名稱，展開集合獨立記住。
           const grid = article.parentElement;
           const beforeRects = captureCardRects(grid);
-          const expanding = this.collapsedIds.has(ticketId);
-          this.collapsedIds = toggleCollapsedId(this.collapsedIds, ticketId);
-          this.saveCollapsedIds();
+          const isNameFormat = this.cardFormat === 'name';
+          const expanding = isNameFormat
+            ? !this.nameExpandedIds.has(ticketId)
+            : this.collapsedIds.has(ticketId);
+          if (isNameFormat) {
+            this.nameExpandedIds = toggleCollapsedId(this.nameExpandedIds, ticketId);
+            this.saveNameExpandedIds();
+          } else {
+            this.collapsedIds = toggleCollapsedId(this.collapsedIds, ticketId);
+            this.saveCollapsedIds();
+          }
           await this.render();
           const newGrid = root.querySelector('#tickets-grid');
           flipCards(newGrid, beforeRects, { duration: 360 });
@@ -2232,7 +2273,10 @@ export class TicketsPage {
     const cardHeight = clamp(viewConfig.cardHeight, 0, 360, 0);
     const cardBgColor = viewConfig.cardBgColor || '#ffffff';
     const cardBorderColor = viewConfig.cardBorderColor || '#e3e3e3';
-    const ultraCompactCard = viewConfig.ultraCompactCard === true;
+    const cardFormat = ['standard', 'ultra', 'name'].includes(viewConfig.cardFormat)
+      ? viewConfig.cardFormat
+      : (viewConfig.ultraCompactCard === true ? 'ultra' : 'standard');
+    const ultraCompactCard = cardFormat === 'ultra';
     const compactGrid = gridColumns > 1;
     const thumbnailScale = Number.isFinite(Number(viewConfig.thumbnailScale))
       ? clamp(viewConfig.thumbnailScale, 10, 100, 100)
@@ -2251,7 +2295,10 @@ export class TicketsPage {
           ? 'grid grid-cols-2 gap-1.5'
           : 'grid gap-1.5';
     }
-    return { gridColumns, showThumbnail, compactGrid, ultraCompactCard, cardOpacity, cardHeight, thumbnailScale, cardBgColor, cardBorderColor, ticketGridClass };
+    if (cardFormat === 'name') {
+      ticketGridClass = 'flex flex-col gap-2';
+    }
+    return { gridColumns, showThumbnail, compactGrid, ultraCompactCard, cardFormat, cardOpacity, cardHeight, thumbnailScale, cardBgColor, cardBorderColor, ticketGridClass };
   }
 
   getSummaryContext(tickets) {
@@ -2325,7 +2372,9 @@ export class TicketsPage {
       grid.innerHTML = this.buildDeletedList(tickets);
     } else {
       grid.className = `${opts.ticketGridClass} ${opts.ultraCompactCard ? 'ticket-grid--ultra' : ''}`;
-      grid.innerHTML = this.buildCards(tickets, opts);
+      grid.innerHTML = this.buildCards(tickets, opts.cardFormat === 'name'
+        ? { ...opts, compactGrid: false, gridColumns: 1 }
+        : opts);
     }
     const summary = root.querySelector('#tickets-summary-line');
     if (summary) summary.innerHTML = this.buildSummaryLineHtml(this.getSummaryContext(tickets));
@@ -2473,20 +2522,37 @@ export class TicketsPage {
     root.querySelector('#toggle-ultra-compact-btn')?.addEventListener('click', async () => {
       const prevViewConfigs = this.app.state.settings.viewConfigs || {};
       const prevViewConfig = prevViewConfigs[this.view] || {};
-      const nextUltraCompact = prevViewConfig.ultraCompactCard !== true;
+      const currentFormat = ['standard', 'ultra', 'name'].includes(prevViewConfig.cardFormat)
+        ? prevViewConfig.cardFormat
+        : (prevViewConfig.ultraCompactCard === true ? 'ultra' : 'standard');
+      const nextFormat = currentFormat === 'standard' ? 'ultra' : currentFormat === 'ultra' ? 'name' : 'standard';
       this.app.state.settings = {
         ...this.app.state.settings,
         viewConfigs: {
           ...prevViewConfigs,
           [this.view]: {
             ...prevViewConfig,
-            ultraCompactCard: nextUltraCompact,
+            cardFormat: nextFormat,
+            ultraCompactCard: nextFormat === 'ultra',
           },
         },
       };
       await this.app.persistSettings();
-      showToast(nextUltraCompact ? '已切換超精簡卡片模式' : '已切換標準卡片模式', 'success', 900);
+      showToast(nextFormat === 'name' ? '已切換名稱清單模式' : nextFormat === 'ultra' ? '已切換超精簡卡片模式' : '已切換標準卡片模式', 'success', 900);
       this.render();
+    });
+
+    root.querySelector('#view-mode-cycle')?.addEventListener('click', () => {
+      const modes = ['both', 'cards', 'bg'];
+      const labels = { both: '卡片與背景', cards: '只有卡片', bg: '只有背景' };
+      let current = 'both';
+      try { current = localStorage.getItem('tasktrunk.viewMode') || 'both'; } catch {}
+      const next = modes[(modes.indexOf(current) + 1) % modes.length] || 'both';
+      const rootEl = document.documentElement;
+      rootEl.classList.toggle('view-mode-cards', next === 'cards');
+      rootEl.classList.toggle('view-mode-bg', next === 'bg');
+      try { localStorage.setItem('tasktrunk.viewMode', next); } catch {}
+      showToast(labels[next], 'success', 800);
     });
 
     const handleQuickClearCompleted = async (event) => {

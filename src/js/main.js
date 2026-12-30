@@ -339,15 +339,15 @@ class TicketTrunkJijunApp {
 function bindChromeToggles() {
   // v1.7.31: small translucent semicircles at right edge toggle chrome.
   // Edge swipe conflicted with phone gestures.
+  // v1.7.36: forced defaults every launch (top open, bottom hidden, set in
+  // index.html); toggles work for the session only, nothing persisted.
   const root = document.documentElement;
   const toggle = (which) => {
     const openClass = which === 'top' ? 'chrome-top-open' : 'chrome-bottom-open';
     const hiddenClass = which === 'top' ? 'chrome-top-hidden' : 'chrome-bottom-hidden';
-    const key = which === 'top' ? 'tasktrunk.chromeTop' : 'tasktrunk.chromeBottom';
     const open = !root.classList.contains(openClass);
     root.classList.toggle(openClass, open);
     root.classList.toggle(hiddenClass, !open);
-    try { localStorage.setItem(key, open ? 'open' : 'hidden'); } catch {}
   };
   document.getElementById('chrome-toggle-top')?.addEventListener('click', () => toggle('top'));
   document.getElementById('chrome-toggle-bottom')?.addEventListener('click', () => toggle('bottom'));

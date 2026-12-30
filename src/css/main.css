@@ -1321,11 +1321,12 @@ input[type="checkbox"]:checked { animation: anim-toggle-pop .28s cubic-bezier(.3
 
 /* v1.7.31: collapsible top/bottom chrome via small translucent
    semicircles at right edge (mobile). Edge swipe conflicted with
-   phone gestures. Default hidden, state in localStorage. */
+   phone gestures. v1.7.36: forced defaults (top open, bottom hidden)
+   every launch; semicircle slightly bigger (20x40). */
 .chrome-semicircle{display:none}
 @media (max-width:767px){
-  .chrome-semicircle{display:block;position:fixed;right:0;z-index:60;width:16px;height:32px;padding:0;border:0;background:rgba(23,23,23,.28);border-radius:16px 0 0 16px;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  .chrome-semicircle::after{content:"";position:absolute;inset:-6px 0 -6px -14px}
+  .chrome-semicircle{display:block;position:fixed;right:0;z-index:60;width:20px;height:40px;padding:0;border:0;background:rgba(23,23,23,.28);border-radius:20px 0 0 20px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .chrome-semicircle::after{content:"";position:absolute;inset:-8px 0 -8px -16px}
   .chrome-semicircle--top{top:calc(10px + var(--safe-top,0px))}
   .chrome-semicircle--bottom{bottom:calc(10px + var(--safe-bottom))}
   #tickets-top-bar{transition:max-height .3s ease,opacity .25s ease,transform .3s ease,margin .3s ease,padding .3s ease;max-height:420px}
@@ -1365,3 +1366,12 @@ input[type="checkbox"]:checked { animation: anim-toggle-pop .28s cubic-bezier(.3
 }
 /* v1.7.33 設定滑桿數值滾動：等寬數字不跳寬 */
 .slider-value-roll { display: inline-block; font-variant-numeric: tabular-nums; }
+
+/* v1.7.36: top-bar middle tap cycles view mode (cards+bg / cards / bg). */
+#view-mode-cycle { background: transparent; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+html.view-mode-cards .ticket-view-bg-layer,
+html.view-mode-cards .ticket-view-bg-blur { display: none !important; }
+html.view-mode-bg #tickets-grid,
+html.view-mode-bg .batch-actions { display: none !important; }
+/* v1.7.36: name-list card format — name-only row, tap expands full card. */
+.ticket-card--name-row { cursor: pointer; }

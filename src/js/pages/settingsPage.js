@@ -249,9 +249,12 @@ export class SettingsPage {
     const activeHideThumbnail = activeViewConfig.showThumbnail === false;
     const completedHideThumbnail = completedViewConfig.showThumbnail === false;
     const deletedHideThumbnail = deletedViewConfig.showThumbnail === false;
-    const activeUltraCompactCard = activeViewConfig.ultraCompactCard === true;
-    const completedUltraCompactCard = completedViewConfig.ultraCompactCard === true;
-    const deletedUltraCompactCard = deletedViewConfig.ultraCompactCard === true;
+    const resolveCardFormat = (cfg) => (['standard', 'ultra', 'name'].includes(cfg.cardFormat)
+      ? cfg.cardFormat
+      : (cfg.ultraCompactCard === true ? 'ultra' : 'standard'));
+    const activeCardFormat = resolveCardFormat(activeViewConfig);
+    const completedCardFormat = resolveCardFormat(completedViewConfig);
+    const deletedCardFormat = resolveCardFormat(deletedViewConfig);
     const activeBackgroundImages = Array.isArray(activeViewConfig.backgroundImages)
       ? activeViewConfig.backgroundImages.filter(Boolean)
       : [];
@@ -420,9 +423,13 @@ export class SettingsPage {
                   <input id="active-hide-thumbnail" type="checkbox" ${activeHideThumbnail ? 'checked' : ''} />
                   不顯示縮圖（主頁卡片）
                 </label>
-                <label class="inline-flex items-center gap-2 text-sm">
-                  <input id="active-ultra-compact" type="checkbox" ${activeUltraCompactCard ? 'checked' : ''} />
-                  超精簡卡片模式（手機）
+<label class="flex items-center gap-2 text-sm">
+                  卡片格式
+                  <select id="active-card-format" class="rounded-lg border border-wabi-border px-2 py-1.5 bg-white">
+                    <option value="standard" ${activeCardFormat === 'standard' ? 'selected' : ''}>標準</option>
+                    <option value="ultra" ${activeCardFormat === 'ultra' ? 'selected' : ''}>超精簡</option>
+                    <option value="name" ${activeCardFormat === 'name' ? 'selected' : ''}>名稱清單</option>
+                  </select>
                 </label>
               </div>
             </div>
@@ -532,9 +539,13 @@ export class SettingsPage {
                   <input id="completed-hide-thumbnail" type="checkbox" ${completedHideThumbnail ? 'checked' : ''} />
                   不顯示縮圖
                 </label>
-                <label class="inline-flex items-center gap-2 text-sm">
-                  <input id="completed-ultra-compact" type="checkbox" ${completedUltraCompactCard ? 'checked' : ''} />
-                  超精簡卡片模式
+<label class="flex items-center gap-2 text-sm">
+                  卡片格式
+                  <select id="completed-card-format" class="rounded-lg border border-wabi-border px-2 py-1.5 bg-white">
+                    <option value="standard" ${completedCardFormat === 'standard' ? 'selected' : ''}>標準</option>
+                    <option value="ultra" ${completedCardFormat === 'ultra' ? 'selected' : ''}>超精簡</option>
+                    <option value="name" ${completedCardFormat === 'name' ? 'selected' : ''}>名稱清單</option>
+                  </select>
                 </label>
               </div>
             </div>
@@ -598,9 +609,13 @@ export class SettingsPage {
                   <input id="deleted-hide-thumbnail" type="checkbox" ${deletedHideThumbnail ? 'checked' : ''} />
                   不顯示縮圖
                 </label>
-                <label class="inline-flex items-center gap-2 text-sm">
-                  <input id="deleted-ultra-compact" type="checkbox" ${deletedUltraCompactCard ? 'checked' : ''} />
-                  超精簡卡片模式
+<label class="flex items-center gap-2 text-sm">
+                  卡片格式
+                  <select id="deleted-card-format" class="rounded-lg border border-wabi-border px-2 py-1.5 bg-white">
+                    <option value="standard" ${deletedCardFormat === 'standard' ? 'selected' : ''}>標準</option>
+                    <option value="ultra" ${deletedCardFormat === 'ultra' ? 'selected' : ''}>超精簡</option>
+                    <option value="name" ${deletedCardFormat === 'name' ? 'selected' : ''}>名稱清單</option>
+                  </select>
                 </label>
               </div>
             </div>
@@ -1170,7 +1185,10 @@ export class SettingsPage {
         ...prevActiveViewConfig,
         gridColumns: Math.max(1, Math.min(3, Number(root.querySelector('#active-grid-columns')?.value || 2))),
         showThumbnail: !(root.querySelector('#active-hide-thumbnail')?.checked),
-        ultraCompactCard: root.querySelector('#active-ultra-compact')?.checked === true,
+        cardFormat: ['standard', 'ultra', 'name'].includes(root.querySelector('#active-card-format')?.value)
+          ? root.querySelector('#active-card-format').value
+          : 'standard',
+        ultraCompactCard: root.querySelector('#active-card-format')?.value === 'ultra',
         backgroundImage: '',
         backgroundImages: [...activeBackgroundImages],
         showBackground: activeShowBackgroundInput?.checked !== false,

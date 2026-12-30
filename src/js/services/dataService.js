@@ -76,6 +76,9 @@ export class DataService {
           : 2,
       showThumbnail: normalizedInput.showThumbnail !== false,
       ultraCompactCard: normalizedInput.ultraCompactCard === true,
+      cardFormat: ['standard', 'ultra', 'name'].includes(normalizedInput.cardFormat)
+        ? normalizedInput.cardFormat
+        : (normalizedInput.ultraCompactCard === true ? 'ultra' : 'standard'),
       // Keep legacy key for import compatibility but avoid duplicated large image payload.
       backgroundImage: '',
       backgroundImages: [...new Set(backgroundImages)],

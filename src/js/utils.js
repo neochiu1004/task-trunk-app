@@ -37,6 +37,7 @@ export const defaultViewConfig = {
   gridColumns: 2,
   showThumbnail: true,
   ultraCompactCard: false,
+  cardFormat: 'standard',
 };
 
 export const defaultSettings = {
