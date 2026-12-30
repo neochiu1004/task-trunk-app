@@ -749,7 +749,16 @@ export class TicketsPage {
   }
 
   openRedeemModeModal(ticket, { enterFrom = 0, pureOriginal: initialPureOriginal = false } = {}) {
-    const filteredTickets = this.filterTickets();
+    let filteredTickets = this.filterTickets();
+    // 名稱清單分區開啟時，核銷左右滑動只切換同分區卡片。
+    if (this.cardFormat === 'name' && this.openSection) {
+      const inSection = (t) => {
+        const tags = (t.tags || []).filter(Boolean);
+        return this.openSection === '__untagged__' ? !tags.length : tags.includes(this.openSection);
+      };
+      const sectionTickets = filteredTickets.filter(inSection);
+      if (sectionTickets.some((t) => t.id === ticket.id)) filteredTickets = sectionTickets;
+    }
     const currentTicketIndex = Math.max(0, filteredTickets.findIndex((item) => item.id === ticket.id));
     const ticketCount = filteredTickets.length;
     const originalImage = ticket.originalImage || '';
@@ -1306,6 +1315,21 @@ export class TicketsPage {
 
   // 名稱清單（v1.7.38）：依標籤分區，一排兩個方塊磚；點磚展開整排寬
   // 列出該分區名稱列（手風琴同時只開一個），再點名稱展開完整卡。
+  // 只更新票券格區（不整頁重繪），展開/收合動畫才絲滑。
+  refreshGridOnly(root) {
+    const grid = root.querySelector('#tickets-grid');
+    if (!grid) return null;
+    const tickets = this.filterTickets();
+    const opts = this.getCardRenderOptions();
+    this.cardFormat = opts.cardFormat;
+    grid.className = `${opts.ticketGridClass} ${opts.ultraCompactCard ? 'ticket-grid--ultra' : ''}`;
+    grid.innerHTML = opts.cardFormat === 'name'
+      ? this.buildNameSections(tickets, { ...opts, compactGrid: false, gridColumns: 1 })
+      : this.buildCards(tickets, opts);
+    this.bindCardEvents(root);
+    return grid;
+  }
+
   buildNameSections(tickets, options = {}) {
     if (!tickets.length) return this.buildCards(tickets, options);
     const UNTAGGED = '__untagged__';
@@ -2088,7 +2112,16 @@ export class TicketsPage {
           if (this.openSection) window.localStorage?.setItem('wallet_name_section_v1', this.openSection);
           else window.localStorage?.removeItem('wallet_name_section_v1');
         } catch {}
-        await this.render();
+        if (opening) {
+          // 開分區一律先顯示名稱列，不沿用舊的展開狀態。
+          this.filterTickets().forEach((t) => {
+            const tags = (t.tags || []).filter(Boolean);
+            const inSection = key === '__untagged__' ? !tags.length : tags.includes(key);
+            if (inSection) this.nameExpandedIds.delete(t.id);
+          });
+          this.saveNameExpandedIds();
+        }
+        this.refreshGridOnly(root);
         if (prefersReducedMotion()) return;
         const newGrid = root.querySelector('#tickets-grid');
         const viewH = window.innerHeight;
@@ -2097,19 +2130,16 @@ export class TicketsPage {
           const after = tile.getBoundingClientRect();
           if (after.bottom < -240 || after.top > viewH + 240) return;
           if (tile.dataset.sectionId === key && opening && beforeHeight) {
-            tile.style.overflow = 'hidden';
-            tile.style.boxShadow = 'none';
+            // clip-path 形變（不觸發 layout），Motion 式絲滑展開。
+            tile.style.willChange = 'clip-path, opacity';
             const grow = tile.animate(
               [
-                { height: `${beforeHeight}px`, opacity: 0.7 },
-                { height: `${after.height}px`, opacity: 1 },
+                { clipPath: `inset(0 0 ${Math.max(0, after.height - beforeHeight)}px 0 round 16px)`, opacity: 0.75 },
+                { clipPath: 'inset(0 0 0px 0 round 16px)', opacity: 1 },
               ],
-              { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' },
+              { duration: 380, easing: 'cubic-bezier(.22,1,.36,1)' },
             );
-            grow.finished.catch(() => {}).finally(() => {
-              tile.style.overflow = '';
-              tile.style.boxShadow = '';
-            });
+            grow.finished.catch(() => {}).finally(() => { tile.style.willChange = ''; });
             return;
           }
           if (!before) return;
@@ -2119,7 +2149,7 @@ export class TicketsPage {
             tile.style.willChange = 'transform';
             const anim = tile.animate(
               [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
-              { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' },
+              { duration: 380, easing: 'cubic-bezier(.22,1,.36,1)' },
             );
             anim.finished.catch(() => {}).finally(() => { tile.style.willChange = ''; });
           }
@@ -2286,56 +2316,55 @@ export class TicketsPage {
             : this.collapsedIds.has(ticketId);
           const motionEasing = 'cubic-bezier(.22,1,.36,1)';
           const beforeHeight = article.getBoundingClientRect().height;
-          if (isNameFormat && !expanding && !prefersReducedMotion()) {
-            // 收合：先把完整卡高度形變回名稱列高度，再換版面讓位。
-            const siblingRow = grid?.querySelector('.ticket-card--name-row');
-            const rowHeight = siblingRow ? siblingRow.getBoundingClientRect().height : 52;
-            article.style.overflow = 'hidden';
-            article.style.boxShadow = 'none';
-            const shrink = article.animate(
-              [
-                { height: `${beforeHeight}px`, opacity: 1 },
-                { height: `${rowHeight}px`, opacity: 0.75 },
-              ],
-              { duration: 280, easing: motionEasing },
-            );
-            try { await shrink.finished; } catch {}
-          }
           if (isNameFormat) {
+            // Motion 絲滑版：clip-path 形變（不觸發 layout）＋只更新格區。
+            if (!expanding && !prefersReducedMotion()) {
+              const siblingRow = grid?.querySelector('.ticket-card--name-row');
+              const rowHeight = siblingRow ? siblingRow.getBoundingClientRect().height : 52;
+              article.style.willChange = 'clip-path, opacity';
+              const shrink = article.animate(
+                [
+                  { clipPath: 'inset(0 0 0px 0 round 16px)', opacity: 1 },
+                  { clipPath: `inset(0 0 ${Math.max(0, beforeHeight - rowHeight)}px 0 round 16px)`, opacity: 0.75 },
+                ],
+                { duration: 300, easing: motionEasing },
+              );
+              try { await shrink.finished; } catch {}
+            }
             this.nameExpandedIds = toggleCollapsedId(this.nameExpandedIds, ticketId);
             this.saveNameExpandedIds();
-          } else {
-            this.collapsedIds = toggleCollapsedId(this.collapsedIds, ticketId);
-            this.saveCollapsedIds();
+            const newGrid = this.refreshGridOnly(root);
+            flipCards(newGrid, beforeRects, { duration: 380 });
+            if (expanding && !prefersReducedMotion()) {
+              const newCard = [...(newGrid?.querySelectorAll('[data-ticket-id]') || [])]
+                .find((el) => el.dataset.ticketId === ticketId);
+              if (newCard) {
+                const fullHeight = newCard.getBoundingClientRect().height;
+                newCard.style.willChange = 'clip-path, opacity';
+                const grow = newCard.animate(
+                  [
+                    { clipPath: `inset(0 0 ${Math.max(0, fullHeight - beforeHeight)}px 0 round 16px)`, opacity: 0.7 },
+                    { clipPath: 'inset(0 0 0px 0 round 16px)', opacity: 1 },
+                  ],
+                  { duration: 380, easing: motionEasing },
+                );
+                grow.finished.catch(() => {}).finally(() => { newCard.style.willChange = ''; });
+              }
+            }
+            return;
           }
+          this.collapsedIds = toggleCollapsedId(this.collapsedIds, ticketId);
+          this.saveCollapsedIds();
           await this.render();
           const newGrid = root.querySelector('#tickets-grid');
-          flipCards(newGrid, beforeRects, { duration: isNameFormat ? 320 : 360 });
+          flipCards(newGrid, beforeRects, { duration: 360 });
           if (expanding && !prefersReducedMotion()) {
             const newCard = [...(newGrid?.querySelectorAll('[data-ticket-id]') || [])]
               .find((el) => el.dataset.ticketId === ticketId);
-            if (newCard && isNameFormat) {
-              // 展開：高度從名稱列形變到完整卡，內容淡入。
-              const fullHeight = newCard.getBoundingClientRect().height;
-              newCard.style.overflow = 'hidden';
-              newCard.style.boxShadow = 'none';
-              const grow = newCard.animate(
-                [
-                  { height: `${beforeHeight}px`, opacity: 0.6 },
-                  { height: `${fullHeight}px`, opacity: 1 },
-                ],
-                { duration: 320, easing: motionEasing },
-              );
-              grow.finished.catch(() => {}).finally(() => {
-                newCard.style.overflow = '';
-                newCard.style.boxShadow = '';
-              });
-            } else {
-              newCard?.animate(
-                [{ opacity: 0.55, transform: 'scale(.985)' }, { opacity: 1, transform: 'scale(1)' }],
-                { duration: 300, easing: motionEasing },
-              );
-            }
+            newCard?.animate(
+              [{ opacity: 0.55, transform: 'scale(.985)' }, { opacity: 1, transform: 'scale(1)' }],
+              { duration: 300, easing: motionEasing },
+            );
           }
           return;
         }
