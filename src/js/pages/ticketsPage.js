@@ -1877,18 +1877,12 @@ export class TicketsPage {
         <div id="tickets-top-bar-spacer" aria-hidden="true"></div>
         <div id="tickets-top-bar" class="app-top-bar z-30 -mx-4 px-4 pb-1.5 mb-2" style="padding-top: 0.375rem;">
           <header class="flex items-center justify-between mb-1.5 gap-3">
-            <div class="min-w-0 flex items-baseline gap-2">
-              <h1 class="text-xl leading-tight font-black text-wabi-primary truncate tracking-normal">${escapeHtml(this.app.state.settings.appTitle)}</h1>
+            <div class="min-w-0 flex items-baseline gap-2 relative">
+              <button type="button" id="toggle-toolbar-menu" aria-expanded="false" title="更多功能（點 logo 開選單）" class="shrink-0 cursor-pointer" style="background:transparent;border:0;padding:0;-webkit-tap-highlight-color:transparent">
+                <h1 class="text-xl leading-tight font-black text-wabi-primary truncate tracking-normal">${escapeHtml(this.app.state.settings.appTitle)}</h1>
+              </button>
               <span class="text-[11px] text-wabi-text-secondary font-semibold shrink-0">${meta.title} · <span class="anim-number" data-anim-count="${currentViewTotal}">${currentViewTotal}</span> · v${APP_VERSION}</span>
-            </div>
-            <button type="button" id="view-mode-cycle" class="flex-1 self-stretch min-w-[40px]" title="切換顯示模式（卡片與背景／只有卡片／只有背景）" aria-label="切換顯示模式"></button>
-            <div class="flex items-center gap-1.5 shrink-0 relative">
-              <a href="#add" title="新增票券" class="app-add-button hidden md:inline-flex"><i class="fa-solid fa-plus text-xs"></i><span>新增</span></a>
-              <button id="toggle-toolbar-menu" aria-expanded="false" title="更多功能" class="app-icon-button"><i class="fa-solid fa-ellipsis"></i></button>
-              <div id="toolbar-more-menu" class="hidden absolute right-10 top-11 w-48 rounded-xl border border-wabi-border bg-white shadow-xl p-2 space-y-1 z-40">
-                <button id="quick-grid-columns" title="切換欄數（目前 ${gridColumns} 欄）" class="w-full px-3 py-2 rounded-lg text-left text-sm bg-white hover:bg-slate-50 border border-transparent">
-                  <i class="${gridIconClass} mr-2 text-xs"></i>切換欄數（${gridColumns} 欄）
-                </button>
+              <div id="toolbar-more-menu" class="hidden absolute left-0 top-9 w-48 rounded-xl border border-wabi-border bg-white shadow-xl p-2 space-y-1 z-40">
                 <button id="toggle-selection-btn" aria-pressed="${this.app.state.ui.selectionMode ? 'true' : 'false'}" title="${this.app.state.ui.selectionMode ? '取消多選' : '開啟多選'}" class="w-full px-3 py-2 rounded-lg text-left text-sm bg-white hover:bg-slate-50 border border-transparent">
                   <i class="fa-solid ${this.app.state.ui.selectionMode ? 'fa-check-double' : 'fa-rectangle-list'} mr-2 text-xs"></i>${this.app.state.ui.selectionMode ? '取消多選' : '多選模式'}
                 </button>
@@ -1909,6 +1903,9 @@ export class TicketsPage {
                   : ''}
               </div>
             </div>
+            <button type="button" id="view-mode-cycle" class="flex-1 self-stretch min-w-[40px]" title="切換顯示模式（卡片與背景／只有卡片／只有背景）" aria-label="切換顯示模式"></button>
+            <a href="#add" title="新增票券" class="app-add-button hidden md:inline-flex shrink-0"><i class="fa-solid fa-plus text-xs"></i><span>新增</span></a>
+            <button type="button" id="card-format-cycle" class="w-14 self-stretch shrink-0" style="background:transparent;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent" title="切換卡片格式（標準／超精簡／名稱清單）" aria-label="切換卡片格式"></button>
           </header>
 
           <div class="flex items-center gap-2 mb-1.5">
@@ -2451,7 +2448,7 @@ export class TicketsPage {
 
   getCardRenderOptions() {
     const viewConfig = this.app.state.settings.viewConfigs?.active || {};
-    const gridColumns = [1, 2, 3].includes(Number(viewConfig.gridColumns)) ? Number(viewConfig.gridColumns) : 2;
+    const gridColumns = 1; // v1.7.41 固定一欄（名稱清單分區磚仍一排兩個）
     const showThumbnail = viewConfig.showThumbnail !== false;
     const cardOpacity = clamp(viewConfig.cardOpacity, 0, 1, GLASS_CARD_OPACITY);
     const cardHeight = clamp(viewConfig.cardHeight, 0, 360, 0);
@@ -2683,27 +2680,7 @@ export class TicketsPage {
     completedSummaryCard?.addEventListener('click', openCompletedView);
     completedSummaryCard?.addEventListener('keydown', openCompletedView);
 
-    root.querySelector('#quick-grid-columns')?.addEventListener('click', async () => {
-      const prevViewConfigs = this.app.state.settings.viewConfigs || {};
-      const prevViewConfig = prevViewConfigs[this.view] || {};
-      const current = [1, 2, 3].includes(Number(prevViewConfig.gridColumns)) ? Number(prevViewConfig.gridColumns) : 2;
-      const next = current === 1 ? 2 : current === 2 ? 3 : 1;
-      this.app.state.settings = {
-        ...this.app.state.settings,
-        viewConfigs: {
-          ...prevViewConfigs,
-          [this.view]: {
-            ...prevViewConfig,
-            gridColumns: next,
-          },
-        },
-      };
-      await this.app.persistSettings();
-      showToast(`已切換為 ${next} 欄排列`, 'success', 700);
-      this.render();
-    });
-
-    root.querySelector('#toggle-ultra-compact-btn')?.addEventListener('click', async () => {
+    root.querySelectorAll('#toggle-ultra-compact-btn, #card-format-cycle').forEach((btn) => btn.addEventListener('click', async () => {
       const prevViewConfigs = this.app.state.settings.viewConfigs || {};
       const prevViewConfig = prevViewConfigs[this.view] || {};
       const currentFormat = ['standard', 'ultra', 'name'].includes(prevViewConfig.cardFormat)
@@ -2724,7 +2701,7 @@ export class TicketsPage {
       await this.app.persistSettings();
       showToast(nextFormat === 'name' ? '已切換名稱清單模式' : nextFormat === 'ultra' ? '已切換超精簡卡片模式' : '已切換標準卡片模式', 'success', 900);
       this.render();
-    });
+    }));
 
     root.querySelector('#view-mode-cycle')?.addEventListener('click', () => {
       const modes = ['both', 'cards', 'bg'];

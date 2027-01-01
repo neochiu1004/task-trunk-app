@@ -410,14 +410,6 @@ export class SettingsPage {
             <h3 class="text-sm font-semibold text-wabi-primary">票券版面與背景（共用）</h3>
             <p class="text-xs text-wabi-text-secondary">這組設定同時套用於待使用、已核銷與回收桶，三個頁面不再分開設定。</p>
             <div class="grid md:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-sm text-wabi-text-secondary mb-1">票券排列欄數</label>
-                <select id="active-grid-columns" class="w-full rounded-lg border border-wabi-border px-3 py-2 bg-white">
-                  <option value="1" ${activeGridColumns === 1 ? 'selected' : ''}>1 欄</option>
-                  <option value="2" ${activeGridColumns === 2 ? 'selected' : ''}>2 欄（2x2）</option>
-                  <option value="3" ${activeGridColumns === 3 ? 'selected' : ''}>3 欄</option>
-                </select>
-              </div>
               <div class="space-y-2">
                 <label class="inline-flex items-center gap-2 text-sm">
                   <input id="active-hide-thumbnail" type="checkbox" ${activeHideThumbnail ? 'checked' : ''} />
@@ -526,14 +518,6 @@ export class SettingsPage {
           <div class="hidden rounded-xl border border-wabi-border/70 p-3 space-y-3">
             <h3 class="text-sm font-semibold text-wabi-primary">已使用視圖版面與背景</h3>
             <div class="grid md:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-sm text-wabi-text-secondary mb-1">票券排列欄數</label>
-                <select id="completed-grid-columns" class="w-full rounded-lg border border-wabi-border px-3 py-2 bg-white">
-                  <option value="1" ${completedGridColumns === 1 ? 'selected' : ''}>1 欄</option>
-                  <option value="2" ${completedGridColumns === 2 ? 'selected' : ''}>2 欄（2x2）</option>
-                  <option value="3" ${completedGridColumns === 3 ? 'selected' : ''}>3 欄</option>
-                </select>
-              </div>
               <div class="space-y-2">
                 <label class="inline-flex items-center gap-2 text-sm">
                   <input id="completed-hide-thumbnail" type="checkbox" ${completedHideThumbnail ? 'checked' : ''} />
@@ -596,14 +580,6 @@ export class SettingsPage {
           <div class="hidden rounded-xl border border-wabi-border/70 p-3 space-y-3">
             <h3 class="text-sm font-semibold text-wabi-primary">回收桶視圖版面與背景</h3>
             <div class="grid md:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-sm text-wabi-text-secondary mb-1">票券排列欄數</label>
-                <select id="deleted-grid-columns" class="w-full rounded-lg border border-wabi-border px-3 py-2 bg-white">
-                  <option value="1" ${deletedGridColumns === 1 ? 'selected' : ''}>1 欄</option>
-                  <option value="2" ${deletedGridColumns === 2 ? 'selected' : ''}>2 欄（2x2）</option>
-                  <option value="3" ${deletedGridColumns === 3 ? 'selected' : ''}>3 欄</option>
-                </select>
-              </div>
               <div class="space-y-2">
                 <label class="inline-flex items-center gap-2 text-sm">
                   <input id="deleted-hide-thumbnail" type="checkbox" ${deletedHideThumbnail ? 'checked' : ''} />
@@ -1183,7 +1159,7 @@ export class SettingsPage {
       const swipeTriggerDistance = Math.max(40, Math.min(120, Number.isFinite(swipeTriggerDistanceRaw) ? swipeTriggerDistanceRaw : 72));
       const nextActiveViewConfig = {
         ...prevActiveViewConfig,
-        gridColumns: Math.max(1, Math.min(3, Number(root.querySelector('#active-grid-columns')?.value || 2))),
+        gridColumns: 1,
         showThumbnail: !(root.querySelector('#active-hide-thumbnail')?.checked),
         cardFormat: ['standard', 'ultra', 'name'].includes(root.querySelector('#active-card-format')?.value)
           ? root.querySelector('#active-card-format').value

@@ -157,6 +157,7 @@ export class AddPage {
 
             <div>
               <label class="block text-sm text-wabi-text-secondary mb-1">原圖模式（核銷畫面）${editing ? '' : '，可一次選多張照片批量建卡'}</label>
+              ${editing ? '' : '<button type="button" id="batch-photos-btn" class="w-full mb-2 min-h-11 px-4 py-2.5 rounded-xl bg-wabi-primary text-white text-sm font-semibold"><i class="fa-solid fa-images mr-2 text-xs"></i>批量選照片（一次新增多張票卡）</button>'}
               <input id="original-image-file" type="file" accept="image/*" ${editing ? '' : 'multiple'} class="w-full rounded-lg border border-wabi-border px-3 py-2 bg-white" />
               <div id="original-image-preview-wrap" class="mt-2 ${editing?.originalImage ? '' : 'hidden'}">
                 <img id="original-image-preview" src="${escapeHtml(editing?.originalImage || '')}" class="w-full max-h-56 object-contain rounded-xl border border-wabi-border bg-slate-50" />
@@ -252,6 +253,9 @@ export class AddPage {
     const thumbImagePreview = root.querySelector('#thumb-image-preview');
     const thumbImageWrap = root.querySelector('#thumb-image-preview-wrap');
     const originalImageInput = root.querySelector('#original-image-file');
+    root.querySelector('#batch-photos-btn')?.addEventListener('click', () => {
+      originalImageInput?.click();
+    });
     const originalImagePreview = root.querySelector('#original-image-preview');
     const originalImageWrap = root.querySelector('#original-image-preview-wrap');
     const serialInput = root.querySelector('#serial');
